@@ -12,6 +12,7 @@ type Language = 'pt'|'en'
 type SavedBuild = {id:string;name:string;pc:PC}
 const launcherCover = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/9c8b8fd6ebb2c84a1c38541369e6c05db7f1fbe0/ss_9c8b8fd6ebb2c84a1c38541369e6c05db7f1fbe0.1920x1080.jpg?t=1793054556'
 const order: CatalogStatus[] = ['aligned','recommended','minimum','unknown','below','incomplete']
+const checkKey = (game:Game, pc:PC, target:Target) => JSON.stringify([game.id,pc.cpu,pc.gpu,pc.ram,pc.drive,target.resolution,target.quality,target.fps])
 const byId = (id:string) => games.find(game=>game.id===id) ?? defaultGame
 const viewportScroll = () => window.scrollTo({top:0,behavior:'auto'})
 const matches = (name:string, query:string) => name.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').includes(query.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,''))
@@ -59,7 +60,10 @@ function RequirementsTable({t,game,pc}: {t:Translate;game:Game;pc:PC}) {
   </div>
 }
 
-function ResultPanel({t,game,pc,target,setTarget,favorite,toggleFavorite,openCompare}: {t:Translate;game:Game;pc:PC;target:Target;setTarget:(target:Target)=>void;favorite:boolean;toggleFavorite:()=>void;openCompare:()=>void}) {
+function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavorite,openCompare,resultRun}: {
+  t:Translate;game:Game;pc:PC;target:Target;setTarget:(target:Target)=>void;tryTarget:(target:Target)=>void;
+  favorite:boolean;toggleFavorite:()=>void;openCompare:()=>void;resultRun:number|null
+}) {
   const result = analyze(game,pc,target)
   const fit = catalogStatus(game,pc,target)
   const complete = completePC(pc)
@@ -97,18 +101,21 @@ function ResultPanel({t,game,pc,target,setTarget,favorite,toggleFavorite,openCom
     <div className="analysis-game"><GameCover game={game}/><div><span>{game.genre[t('pt','en')==='pt'?0:1]}{game.space!==null?' · '+storageLabel(game.space):''}</span><h2>{game.name}</h2></div><Favorite t={t} name={game.name} active={favorite} toggle={toggleFavorite}/></div>
     <div className="analysis-content">
       <h3 className="step-heading" id="result-step"><span className="step-index">3</span>{t('Veja o resultado','See your result')}</h3>
-      <div aria-live="polite"><motion.div key={game.id+fit+result.verdict+requested} className={'verdict '+tone} initial={{opacity:.65,y:3}} animate={{opacity:1,y:0}} transition={{duration:.2}}>
+      <div aria-live="polite">{resultRun===null ? <div className="verdict"><span><CircleHelp size={20}/></span><div>
+        <h4>{complete?t('Pronto para analisar','Ready to check'):titles.incomplete}</h4>
+        <p>{complete?t('Clique em Ver resultado para analisar este jogo com as suas peças.','Select See result to check this game with your parts.'):targetMessage}</p>
+      </div></div> : <motion.div key={resultRun} className={'verdict '+tone} initial={{opacity:.65,y:3}} animate={{opacity:1,y:0}} transition={{duration:.2}}>
         <span>{tone==='aligned'?<Check size={20}/>:<CircleHelp size={20}/>}</span>
         <div><h4>{titles[fit]}</h4><p>{targetMessage}</p></div>
-      </motion.div></div>
-      {actionable&&needed.length>0&&<div className="upgrade-callout"><h3>{t('O que precisa mudar','What needs to change')}</h3>
+      </motion.div>}</div>
+      {resultRun!==null&&actionable&&needed.length>0&&<div className="upgrade-callout"><h3>{t('O que precisa mudar','What needs to change')}</h3>
         <ul>{needed.map(item=><li key={item}><strong>{part[item]}</strong><span>{t('Seu PC: ','Your PC: ')}{installed[item]} · {result.verdict==='minimumGap'?t('O jogo pede: ','The game requires: '):t('Para esta meta: ','For this target: ')}{candidates[item]}</span></li>)}</ul></div>}
-      {canAdjust&&<button className="secondary lighter" onClick={()=>{const {resolution,quality,fps}=result.alternative!;setTarget({resolution,quality,fps})}}>{t('Tentar uma configuração mais leve','Try lighter settings')} · {targetLabel(t,result.alternative!)} <ArrowRight size={15}/></button>}
+      {resultRun!==null&&canAdjust&&<button className="secondary lighter" onClick={()=>{const {resolution,quality,fps}=result.alternative!;tryTarget({resolution,quality,fps})}}>{t('Tentar uma configuração mais leve','Try lighter settings')} · {targetLabel(t,result.alternative!)} <ArrowRight size={15}/></button>}
       <TargetOptions t={t} target={target} onChange={setTarget}/>
       <details className="quick-details result-details" key={game.id}><summary><ListFilter size={16}/><span>{t('Ver detalhes dos requisitos','See requirement details')}</span><ChevronDown size={16}/></summary>
         <RequirementsTable t={t} game={game} pc={pc}/>
       </details>
-      {complete&&<div className="panel-actions"><button className="secondary" onClick={openCompare}><ArrowLeftRight size={17}/>{t('Simular troca de peças','Simulate replacing parts')}</button><ShareButton t={t} screen="test" game={game} target={target} pc={pc}/></div>}
+      {resultRun!==null&&<div className="panel-actions"><button className="secondary" onClick={openCompare}><ArrowLeftRight size={17}/>{t('Simular troca de peças','Simulate replacing parts')}</button><ShareButton t={t} screen="test" game={game} target={target} pc={pc}/></div>}
     </div>
   </section>
 }
@@ -123,6 +130,7 @@ export default function App() {
   const [testPC,setTestPC] = useState(()=>browserRoute.screen==='test'&&browserRoute.shared?browserRoute.shared:restorePC('check'))
   const [buildPC,setBuildPC] = useState(()=>browserRoute.screen==='build'&&browserRoute.shared?browserRoute.shared:restorePC('build'))
   const [inspectionPC,setInspectionPC] = useState<PC|null>(null)
+  const [check,setCheck] = useState<{key:string;run:number}|null>(null)
   const [comparePC,setComparePC] = useState<PC|null>(null)
   const [favorites,setFavorites] = useState<string[]>(()=>read('mpj-favorites',[]))
   const [savedBuilds,setSavedBuilds] = useState<SavedBuild[]>(()=>read('mpj-builds',[]))
@@ -138,6 +146,7 @@ export default function App() {
   const status = statusLabels(t)
   const activePC = inspectionPC ?? testPC
   const readyToTest = completePC(activePC)
+  const resultRun = readyToTest && check?.key===checkKey(game,activePC,target) ? check.run : null
   const readyToBuild = completePC(buildPC)
   useEffect(()=>{ document.documentElement.lang=language==='pt'?'pt-BR':'en' },[language])
   useEffect(()=>{
@@ -146,6 +155,7 @@ export default function App() {
       setScreen(next.screen)
       setInspectionPC(null)
       setComparePC(null)
+      setCheck(null)
       setTarget(next.target)
       if(next.game) setGame(next.game)
       if(next.shared) {
@@ -162,6 +172,8 @@ export default function App() {
     if(selected) setGame(selected)
     setInspectionPC(next==='test' ? candidate ?? null : null)
     setComparePC(null)
+    if (next==='test' && candidate && completePC(candidate)) runCheck(selected ?? game,candidate,target)
+    else setCheck(null)
     const url = new URL(location.pathname,location.origin)
     url.hash = next==='test' ? selected?.id ?? game.id : next==='build'?'build':''
     if(url.href!==location.href) history.pushState(null,'',url)
@@ -170,6 +182,17 @@ export default function App() {
   function goCatalog() {
     if(screen!=='home') navigate('home')
     requestAnimationFrame(()=>document.getElementById('catalog')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}))
+  }
+  function runCheck(game:Game,pc:PC,target:Target) {
+    setCheck(previous=>({key:checkKey(game,pc,target),run:(previous?.run ?? 0)+1}))
+  }
+  function showResult() {
+    runCheck(game,activePC,target)
+    requestAnimationFrame(()=>{
+      const panel = document.getElementById('pc-result')
+      panel?.focus({preventScroll:true})
+      panel?.scrollIntoView({block:'start'})
+    })
   }
   function updateTest(pc:PC) {setTestPC(pc);save('mpj-pc-check',pc)}
   function updateBuild(pc:PC) {setBuildPC(pc);save('mpj-pc-build',pc);setNotice('')}
@@ -241,15 +264,12 @@ export default function App() {
             <div className="panel-title"><span className="step-index">2</span><h2>{inspectionPC?t('Montagem em análise','Build under review'):t('Informe as peças','Enter your parts')}</h2><button className="text-button" onClick={()=>inspectionPC?setInspectionPC(null):updateTest(examplePC)}>{inspectionPC?t('Usar meu PC','Use my PC'):t('Testar com um exemplo','Try an example')}</button></div>
             <PartsFields t={t} pc={activePC} onChange={inspectionPC?setInspectionPC:updateTest}/>
             <HardwareHelp t={t}/>
-            <button className="primary see-result" disabled={!readyToTest} onClick={()=>{
-              document.getElementById('pc-result')?.focus({preventScroll:true})
-              document.getElementById('pc-result')?.scrollIntoView({block:'start'})
-            }}>{t('Ver resultado','See result')} <ArrowRight size={16}/></button>
-            <p className="subtle">{t('O resultado se atualiza conforme você escolhe as peças.','Results update as you choose parts.')}</p>
+            <button className="primary see-result" disabled={!readyToTest} onClick={showResult}>{t('Ver resultado','See result')} <ArrowRight size={16}/></button>
           </aside>
-          <ResultPanel t={t} game={game} pc={activePC} target={target} setTarget={setTarget} favorite={favorites.includes(game.id)} toggleFavorite={()=>toggleFavorite(game.id)} openCompare={()=>{setComparePC({...activePC});requestAnimationFrame(()=>document.getElementById('comparison')?.scrollIntoView({block:'start'}))}} />
+          <ResultPanel t={t} game={game} pc={activePC} target={target} setTarget={setTarget} resultRun={resultRun}
+            tryTarget={next=>{setTarget(next);runCheck(game,activePC,next)}} favorite={favorites.includes(game.id)} toggleFavorite={()=>toggleFavorite(game.id)} openCompare={()=>{setComparePC({...activePC});requestAnimationFrame(()=>document.getElementById('comparison')?.scrollIntoView({block:'start'}))}} />
         </div>
-        {comparePC&&<section className="panel compare-section" id="comparison"><div className="section-head"><h2>{t('Compare antes de trocar','Compare before upgrading')}</h2><button className="text-button" onClick={()=>setComparePC(null)}>{t('Fechar','Close')}</button></div>
+        {resultRun!==null&&comparePC&&<section className="panel compare-section" id="comparison"><div className="section-head"><h2>{t('Compare antes de trocar','Compare before upgrading')}</h2><button className="text-button" onClick={()=>setComparePC(null)}>{t('Fechar','Close')}</button></div>
           <div className="comparison-layout"><div><h3>{t('Peças da nova configuração','Parts in the new setup')}</h3><PartsFields t={t} pc={comparePC} onChange={setComparePC}/></div>
           <div className="table-wrap"><table><thead><tr><th>{t('Jogo','Game')}</th><th>{t('PC atual','Current PC')}</th><th>{t('Com upgrade','With upgrade')}</th></tr></thead><tbody>{games.slice().sort((a,b)=>Number(b.id===game.id)-Number(a.id===game.id)).map(item=><tr key={item.id}><th scope="row">{item.name}</th><td>{status[catalogStatus(item,activePC,target)]}</td><td>{status[catalogStatus(item,comparePC,target)]}</td></tr>)}</tbody></table></div></div>
         </section>}

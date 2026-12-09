@@ -1,4 +1,4 @@
-import { CPUs, GPUs, type Game, type PC, type Requirements, type Target } from './data.ts'
+import { CPUs, GPUs, type CPU, type Game, type PC, type Requirements, type Target } from './data.ts'
 
 export type Status = 'pass' | 'fail' | 'unknown'
 export type Part = 'cpu' | 'gpu' | 'ram' | 'drive'
@@ -16,12 +16,22 @@ function compare<T extends string>(selected: T | '', references: T[], catalog: R
   return value < Math.min(...thresholds) ? 'fail' : 'unknown'
 }
 
+// Base clock and core count from AMD's Ryzen 5 5500 specifications.
+const verifiedCPUs: Partial<Record<CPU, { cores: number; baseGHz: number }>> = {
+  'AMD Ryzen 5 5500': { cores: 6, baseGHz: 3.6 },
+}
+
 export function assess(game: Game, pc: PC, requirement: Requirements): Record<Part, Status> {
+  const cpuSpec = pc.cpu ? verifiedCPUs[pc.cpu] : undefined
+  const cpuBaseline = requirement.cpuBaseline
+  const cpu = cpuSpec && cpuBaseline
+    ? (cpuSpec.cores >= cpuBaseline.cores && cpuSpec.baseGHz >= cpuBaseline.baseGHz ? 'pass' : 'fail')
+    : compare(pc.cpu, requirement.cpu, CPUs)
   let gpu = compare(pc.gpu, requirement.gpu, GPUs)
   if (pc.gpu && requirement.gpuRule) gpu = 'pass'
   if (game.id === 'forza-horizon-6' && unsupportedForza.has(pc.gpu)) gpu = 'fail'
   return {
-    cpu: compare(pc.cpu, requirement.cpu, CPUs),
+    cpu,
     gpu,
     ram: !pc.ram || requirement.ram == null ? 'unknown' : pc.ram >= requirement.ram ? 'pass' : 'fail',
     drive: !(requirement.ssd || game.ssd) || pc.drive === 'ssd' ? 'pass' : pc.drive === 'hdd' ? 'fail' : 'unknown',
