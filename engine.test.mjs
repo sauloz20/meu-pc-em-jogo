@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
-import { analyze } from './engine.ts'
+import { analyze, catalogStatus } from './engine.ts'
 import { emptyPC, examplePC, games } from './data.ts'
 
-const [forza, redDead, fc] = games
+const game = id => games.find(item => item.id === id)
+const forza = game('forza-horizon-6')
+const redDead = game('red-dead-redemption-2')
+const fc = game('ea-sports-fc-26')
 const low1080 = {resolution:1080,quality:0,fps:60}
 const high1080 = {resolution:1080,quality:2,fps:60}
 const high1440 = {resolution:1440,quality:2,fps:60}
@@ -19,5 +22,12 @@ assert.equal(analyze(forza,{...examplePC,drive:''},low1080).checks.drive,'unknow
 assert.equal(analyze(fc,examplePC,{...low1080,quality:1}).verdict,'aligned')
 assert.equal(analyze(redDead,examplePC,low1080).verdict,'unknown')
 assert.equal(analyze(redDead,examplePC,low1080).recommended.gpu,'pass')
-console.log('13 analysis scenarios passed.')
-
+assert.equal(games.length,15)
+assert.deepEqual(games.filter(game=>game.steamRank<=10).map(game=>game.steamRank),[1,2,3,4,5,6,7,8,9,10])
+assert.equal(catalogStatus(game('counter-strike-2'),examplePC,high1080),'minimum')
+assert.equal(catalogStatus(game('pubg-battlegrounds'),examplePC,high1080),'recommended')
+assert.equal(catalogStatus(game('deadlock'),examplePC,high1080),'unknown')
+assert.equal(catalogStatus(game('gta-v-enhanced'),{...examplePC,drive:'hdd'},high1080),'below')
+assert.equal(catalogStatus(game('rust'),{...examplePC,cpu:'AMD Ryzen 7 3700X',gpu:'RTX 3060 12 GB',drive:'hdd'},high1080),'minimum')
+assert.equal(catalogStatus(game('slay-the-spire-2'),{...examplePC,ram:2},high1080),'below')
+console.log('21 catalog and analysis checks passed.')

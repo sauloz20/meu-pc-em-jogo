@@ -1,11 +1,13 @@
-import { CPUs, GPUs, type Game, type PC, type Target } from './data.ts'
+import { CPUs, GPUs, type Game, type PC, type Requirements, type Target } from './data.ts'
 
 export type Status = 'pass' | 'fail' | 'unknown'
-type Part = 'cpu' | 'gpu' | 'ram' | 'drive'
-const unsupportedForza = new Set(['GTX 770 2 GB','Radeon R9 280','GTX 1050 Ti','GTX 1060 6 GB','GTX 1070','Radeon RX 480','Radeon RX 570','Radeon RX 580'])
+export type Part = 'cpu' | 'gpu' | 'ram' | 'drive'
+export type Verdict = 'incomplete' | 'minimumGap' | 'aligned' | 'targetGap' | 'unknown'
+export type CatalogStatus = 'incomplete' | 'aligned' | 'recommended' | 'minimum' | 'below' | 'unknown'
+const unsupportedForza = new Set(['GTX 770 2 GB','Radeon R9 280','Radeon HD 7790 2 GB','Radeon R7 370 2 GB','Radeon R9 290','GTX 950','GTX 960 2 GB','GTX 970','GTX 1050 Ti','GTX 1060 3 GB','GTX 1060 6 GB','GTX 1070','Radeon RX 470','Radeon RX 480','Radeon RX 570','Radeon RX 580','Radeon RX 580 4 GB'])
 
 function compare<T extends string>(selected: T | '', references: T[], catalog: Record<T, number | null>): Status {
-  if (!selected) return 'unknown'
+  if (!selected || !references.length) return 'unknown'
   if (references.includes(selected)) return 'pass'
   const value = catalog[selected]
   const thresholds = references.map(name => catalog[name] ?? Infinity)
@@ -14,16 +16,20 @@ function compare<T extends string>(selected: T | '', references: T[], catalog: R
   return value < Math.min(...thresholds) ? 'fail' : 'unknown'
 }
 
-function assess(game: Game, pc: PC, requirement: Game['minimum']): Record<Part, Status> {
+export function assess(game: Game, pc: PC, requirement: Requirements): Record<Part, Status> {
+  let gpu = compare(pc.gpu, requirement.gpu, GPUs)
+  if (pc.gpu && requirement.gpuRule) gpu = 'pass'
+  if (game.id === 'forza-horizon-6' && unsupportedForza.has(pc.gpu)) gpu = 'fail'
   return {
     cpu: compare(pc.cpu, requirement.cpu, CPUs),
-    gpu: game.id === 'forza-horizon-6' && unsupportedForza.has(pc.gpu) ? 'fail' : compare(pc.gpu, requirement.gpu, GPUs),
-    ram: pc.ram === 0 ? 'unknown' : pc.ram >= requirement.ram ? 'pass' : 'fail',
-    drive: !game.ssd || pc.drive === 'ssd' ? 'pass' : pc.drive === 'hdd' ? 'fail' : 'unknown',
+    gpu,
+    ram: !pc.ram || requirement.ram == null ? 'unknown' : pc.ram >= requirement.ram ? 'pass' : 'fail',
+    drive: !(requirement.ssd || game.ssd) || pc.drive === 'ssd' ? 'pass' : pc.drive === 'hdd' ? 'fail' : 'unknown',
   }
 }
-
-const meets = (checks: Record<Part, Status>) => Object.values(checks).every(value => value === 'pass')
+const allPass = (checks: Record<Part, Status>) => Object.values(checks).every(value => value === 'pass')
+const anyFail = (checks: Record<Part, Status>) => Object.values(checks).some(value => value === 'fail')
+export const completePC = (pc: PC) => Boolean(pc.cpu && pc.gpu && pc.ram)
 
 export function analyze(game: Game, pc: PC, target: Target) {
   const exact = game.profiles.find(profile =>
@@ -31,20 +37,26 @@ export function analyze(game: Game, pc: PC, target: Target) {
   const higher = game.profiles.find(profile =>
     profile.resolution >= target.resolution && profile.quality >= target.quality && profile.fps >= target.fps)
   const profile = exact ?? higher
-  const requirements = profile?.requirements ?? game.minimum
-  const checks = assess(game, pc, requirements)
   const minimum = assess(game, pc, game.minimum)
-  const recommended = assess(game, pc, game.recommended)
-  const minimumFailed = Object.values(minimum).some(value => value === 'fail')
-  const verdict: 'incomplete' | 'minimumGap' | 'aligned' | 'targetGap' | 'unknown' = !pc.cpu || !pc.gpu || !pc.ram ? 'incomplete' :
+  const minimumFailed = anyFail(minimum)
+  const recommended = game.recommended ? assess(game, pc, game.recommended) : undefined
+  const requirements = minimumFailed ? game.minimum : profile?.requirements ?? game.minimum
+  const checks = assess(game, pc, requirements)
+  const verdict: Verdict = !completePC(pc) ? 'incomplete' :
     minimumFailed ? 'minimumGap' :
-    profile && meets(checks) ? 'aligned' :
-    exact && Object.values(checks).some(value => value === 'fail') ? 'targetGap' : 'unknown'
+    profile && allPass(checks) ? 'aligned' :
+    exact && anyFail(checks) ? 'targetGap' : 'unknown'
   const alternative = game.profiles.find(option =>
-    option.resolution <= target.resolution && option.quality <= target.quality &&
+    option.resolution <= target.resolution && option.quality <= target.quality && option.fps <= target.fps &&
     (option.resolution < target.resolution || option.quality < target.quality || option.fps < target.fps) &&
-    meets(assess(game, pc, option.requirements)))
+    allPass(assess(game, pc, option.requirements)))
   return { verdict, profile, exact, checks, minimum, recommended, requirements, alternative }
 }
 
-
+export function catalogStatus(game: Game, pc: PC, target: Target): CatalogStatus {
+  const result = analyze(game, pc, target)
+  if (result.verdict === 'incomplete' || result.verdict === 'aligned') return result.verdict
+  if (result.verdict === 'minimumGap') return 'below'
+  if (result.recommended && allPass(result.recommended)) return 'recommended'
+  return allPass(result.minimum) ? 'minimum' : 'unknown'
+}
