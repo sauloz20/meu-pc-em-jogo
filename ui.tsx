@@ -5,18 +5,18 @@ import { type CatalogStatus, type Part } from './engine'
 import { frameRates, ramChoices, resolutions } from './session'
 
 export type Translate = (pt: string, en: string) => string
-export const qualities = (t:Translate) => [t('Baixo','Low'),t('M�dio','Medium'),t('Alto','High'),'Ultra']
+export const qualities = (t:Translate) => [t('Baixo','Low'),t('Médio','Medium'),t('Alto','High'),'Ultra']
 export const resolutionText = (resolution:number) => resolution===2160?'4K':resolution+'p'
-export const targetLabel = (t:Translate, target:Target) => resolutionText(target.resolution)+' � '+qualities(t)[target.quality]+' � '+target.fps+' FPS'
-export const storageLabel = (size:number|null) => size===null?'-':size<1?Math.round(size*1000)+' MB':size+' GB'
-export const memoryLabel = (size:number|null) => size===null?'-':size<1?Math.round(size*1024)+' MB':size+' GB'
-export const partLabels = (t:Translate):Record<Part,string> => ({cpu:t('Processador','Processor'),gpu:t('Placa de v�deo','Graphics card'),ram:'RAM',drive:t('Armazenamento','Storage')})
+export const targetLabel = (t:Translate, target:Target) => resolutionText(target.resolution)+' · '+qualities(t)[target.quality]+' · '+target.fps+' FPS'
+export const storageLabel = (size:number|null) => size===null?'—':size<1?Math.round(size*1000)+' MB':size+' GB'
+export const memoryLabel = (size:number|null) => size===null?'—':size<1?Math.round(size*1024)+' MB':size+' GB'
+export const partLabels = (t:Translate):Record<Part,string> => ({cpu:t('Processador','Processor'),gpu:t('Placa de vídeo','Graphics card'),ram:'RAM',drive:t('Armazenamento','Storage')})
 
 export function statusLabels(t:Translate):Record<CatalogStatus,string> {
   return {
-    incomplete:t('Informe as pe�as','Add your parts'), aligned:t('Refer�ncia da meta atendida','Matches target reference'),
-    recommended:t('Recomendado atendido','Meets recommended specs'), minimum:t('M�nimo atendido','Meets minimum specs'),
-    below:t('Abaixo do m�nimo','Below minimum'), unknown:t('Dados insuficientes','Insufficient data'),
+    incomplete:t('Informe as peças','Add your parts'), aligned:t('Referência da meta atendida','Matches target reference'),
+    recommended:t('Recomendado atendido','Meets recommended specs'), minimum:t('Mínimo atendido','Meets minimum specs'),
+    below:t('Abaixo do mínimo','Below minimum'), unknown:t('Dados insuficientes','Insufficient data'),
   }
 }
 
@@ -29,12 +29,12 @@ export function PartsFields({t,pc,onChange}: {t:Translate;pc:PC;onChange:(pc:PC)
     <Select icon={<Cpu size={15}/>} label={t('Processador','Processor')} value={pc.cpu} onChange={cpu=>onChange({...pc,cpu:cpu as CPU|''})}>
       <option value="">{t('Selecione o processador','Select a processor')}</option>{Object.keys(CPUs).sort().map(name=><option key={name}>{name}</option>)}
     </Select>
-    <Select icon={<Layers3 size={15}/>} label={t('Placa de v�deo','Graphics card')} value={pc.gpu} onChange={gpu=>onChange({...pc,gpu:gpu as GPU|''})}>
-      <option value="">{t('Selecione a placa de v�deo','Select a graphics card')}</option>{Object.keys(GPUs).sort().map(name=><option key={name}>{name}</option>)}
+    <Select icon={<Layers3 size={15}/>} label={t('Placa de vídeo','Graphics card')} value={pc.gpu} onChange={gpu=>onChange({...pc,gpu:gpu as GPU|''})}>
+      <option value="">{t('Selecione a placa de vídeo','Select a graphics card')}</option>{Object.keys(GPUs).sort().map(name=><option key={name}>{name}</option>)}
     </Select>
     <div className="pair">
       <Select icon={<MemoryStick size={15}/>} label="RAM" value={pc.ram} onChange={ram=>onChange({...pc,ram:Number(ram)})}>
-        <option value={0}>-</option>{ramChoices.map(ram=><option key={ram} value={ram}>{ram} GB</option>)}
+        <option value={0}>—</option>{ramChoices.map(ram=><option key={ram} value={ram}>{ram} GB</option>)}
       </Select>
       <Select icon={<HardDrive size={15}/>} label={t('Disco','Drive')} value={pc.drive} onChange={drive=>onChange({...pc,drive:drive as PC['drive']})}>
         <option value="">{t('Opcional','Optional')}</option><option value="ssd">SSD</option><option value="hdd">HDD</option>
@@ -45,7 +45,7 @@ export function PartsFields({t,pc,onChange}: {t:Translate;pc:PC;onChange:(pc:PC)
 
 export function TargetFields({t,target,onChange}: {t:Translate;target:Target;onChange:(target:Target)=>void}) {
   return <div className="triple">
-    <Select label={t('Resolu�ao','Resolution')} value={target.resolution} onChange={resolution=>onChange({...target,resolution:Number(resolution)})}>{resolutions.map(item=><option key={item} value={item}>{resolutionText(item)}</option>)}</Select>
+    <Select label={t('Resolução','Resolution')} value={target.resolution} onChange={resolution=>onChange({...target,resolution:Number(resolution)})}>{resolutions.map(item=><option key={item} value={item}>{resolutionText(item)}</option>)}</Select>
     <Select label={t('Qualidade','Quality')} value={target.quality} onChange={quality=>onChange({...target,quality:Number(quality)})}>{qualities(t).map((label,index)=><option key={label} value={index}>{label}</option>)}</Select>
     <Select label={t('FPS alvo','Target FPS')} value={target.fps} onChange={fps=>onChange({...target,fps:Number(fps)})}>{frameRates.map(item=><option key={item}>{item}</option>)}</Select>
   </div>
