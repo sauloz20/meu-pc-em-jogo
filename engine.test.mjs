@@ -35,3 +35,31 @@ assert.equal(catalogStatus(dota,examplePC,high1080),'minimum')
 assert.equal(analyze(dota,examplePC,high1080).verdict,'unknown')
 assert.equal(analyze(dota,{...examplePC,cpu:'AMD Ryzen 7 7840HS (Laptop)'},high1080).minimum.cpu,'unknown')
 console.log('24 catalog and analysis checks passed.')
+import { availableKits, buildReady, checkBuild, compatibleBoards, emptyBuild, updatePlatform } from './platform.ts'
+import { optionsForGame, quoteTotal, suggestBuilds } from './plans.ts'
+
+const older = 'Intel Core i7-4770'
+const ryzen = 'AMD Ryzen 5 5500'
+const dual = 'Intel Core i5-12400F'
+assert.deepEqual(compatibleBoards(older).map(board=>board.ddr),['DDR3'])
+assert.deepEqual([...new Set(availableKits(ryzen,'').map(kit=>kit.ddr))],['DDR4'])
+assert.deepEqual([...new Set(availableKits('AMD Ryzen 5 7600','').map(kit=>kit.ddr))],['DDR5'])
+assert.equal(availableKits(dual,'').length,0)
+assert(availableKits(older,'h81m-s1').every(kit=>kit.capacity<=16))
+const ddr4 = {...emptyBuild,cpu:dual,boardId:'b760m-ddr4',kitId:'DDR4-2x8',gpu:'GTX 1660 Super',ram:16,drive:'ssd'}
+assert.equal(buildReady(ddr4),true)
+assert.equal(updatePlatform(ddr4,{boardId:'b760m-ddr5'}).kitId,'')
+assert(availableKits(dual,'b760m-ddr5').every(kit=>kit.ddr==='DDR5'))
+assert.equal(updatePlatform(ddr4,{cpu:older}).boardId,'')
+const physical = checkBuild({...ddr4,caseFormat:'Mini-ITX',caseLimit:250,gpuLength:290,psuWatts:650,requiredWatts:550,psu8pin:1,gpu8pin:2})
+assert.deepEqual(physical,{platform:'pass',caseBoard:'fail',clearance:'fail',power:'pass',connectors:'fail'})
+assert.equal(checkBuild(emptyBuild).power,'pending')
+assert.equal(quoteTotal({cpu:'100'}),null)
+assert.equal(quoteTotal({cpu:'100',gpu:'200',board:'20',ram:'50',ssd:'20',psu:'50',case:'0'}),440)
+const proposals = suggestBuilds([forza,fc],high1440,'DDR4')
+assert(proposals.length)
+assert(buildReady(proposals[0].build))
+assert(proposals.every(item=>item.ddr==='DDR4'))
+const upgrades = optionsForGame(forza,{...examplePC,cpu:'AMD Ryzen 5 5600X'},high1440,games)
+assert(upgrades.some(item=>item.part==='gpu'&&item.meetsTarget))
+console.log('Compatibility, quotes, game plans, and candidate upgrades passed.')

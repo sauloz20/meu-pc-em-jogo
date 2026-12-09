@@ -3,13 +3,17 @@ import { Activity, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUpRight, Bookmark
 import { motion, MotionConfig } from 'motion/react'
 import { emptyPC, examplePC, games, type Game, type PC, type Target } from './data'
 import { analyze, assess, catalogStatus, completePC, type CatalogStatus, type Part, type Status } from './engine'
-import { createShareLink, defaultGame, getRoute, normalizePC, read, restorePC, save, steamRanking, type Screen } from './session'
+import { cleanBuild, createShareLink, defaultGame, getRoute, read, restorePC, save, steamRanking, type Screen } from './session'
 import { CatalogControls, Favorite, GameCover, PartsFields, Select, TargetOptions, memoryLabel, partLabels, statusLabels, storageLabel, targetLabel, type CatalogFilter, type Translate } from './ui'
 import { HardwareHelp } from './part-picker'
+import { BuildEditor, BuildPlanner } from './advanced-builder'
+import { Benchmarks, PlayAdvice } from './game-features'
+import { buildReady, emptyBuild, type Build } from './platform'
 import './style.css'
 
 type Language = 'pt'|'en'
-type SavedBuild = {id:string;name:string;pc:PC}
+type SavedBuild = {id:string;name:string;pc:Build}
+const exampleBuild:Build={...emptyBuild,...examplePC,boardId:'a520m-a-pro',kitId:'DDR4-2x8'}
 const launcherCover = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/9c8b8fd6ebb2c84a1c38541369e6c05db7f1fbe0/ss_9c8b8fd6ebb2c84a1c38541369e6c05db7f1fbe0.1920x1080.jpg?t=1793054556'
 const order: CatalogStatus[] = ['aligned','recommended','minimum','unknown','below','incomplete']
 const checkKey = (game:Game, pc:PC, target:Target) => JSON.stringify([game.id,pc.cpu,pc.gpu,pc.ram,pc.drive,target.resolution,target.quality,target.fps])
@@ -25,7 +29,7 @@ function PageTitle({t,screen}: {t:Translate;screen:'test'|'build'}) {
   </div>
 }
 
-function ShareButton({t,screen,game,target,pc}: {t:Translate;screen:'test'|'build';game:Game;target:Target;pc:PC}) {
+function ShareButton({t,screen,game,target,pc}: {t:Translate;screen:'test'|'build';game:Game;target:Target;pc:PC|Build}) {
   const [copiedLink,setCopiedLink] = useState('')
   const [manual,setManual] = useState(false)
   const value = createShareLink(screen,game.id,target,pc)
@@ -62,7 +66,7 @@ function RequirementsTable({t,game,pc}: {t:Translate;game:Game;pc:PC}) {
 
 function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavorite,openCompare,resultRun}: {
   t:Translate;game:Game;pc:PC;target:Target;setTarget:(target:Target)=>void;tryTarget:(target:Target)=>void;
-  favorite:boolean;toggleFavorite:()=>void;openCompare:()=>void;resultRun:number|null
+  favorite:boolean;toggleFavorite:()=>void;openCompare:(candidate?:PC)=>void;resultRun:number|null
 }) {
   const result = analyze(game,pc,target)
   const fit = catalogStatus(game,pc,target)
@@ -93,7 +97,6 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
     ) :
     result.verdict==='targetGap' ? t('Algumas peças ficam abaixo do perfil oficial para ','Some parts fall below the official profile for ')+requested+'.' :
     t('Ainda não dá para confirmar o desempenho em ','Performance is still unconfirmed at ')+requested+'.'
-  const canAdjust = complete && result.alternative && result.verdict!=='aligned'
   const actionable = result.verdict==='minimumGap' || result.verdict==='targetGap'
   const tone = actionable?'minimumGap':['aligned','recommended','minimum'].includes(fit)?'aligned':fit
 
@@ -110,12 +113,13 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
       </motion.div>}</div>
       {resultRun!==null&&actionable&&needed.length>0&&<div className="upgrade-callout"><h3>{t('O que precisa mudar','What needs to change')}</h3>
         <ul>{needed.map(item=><li key={item}><strong>{part[item]}</strong><span>{t('Seu PC: ','Your PC: ')}{installed[item]} · {result.verdict==='minimumGap'?t('O jogo pede: ','The game requires: '):t('Para esta meta: ','For this target: ')}{candidates[item]}</span></li>)}</ul></div>}
-      {resultRun!==null&&canAdjust&&<button className="secondary lighter" onClick={()=>{const {resolution,quality,fps}=result.alternative!;tryTarget({resolution,quality,fps})}}>{t('Tentar uma configuração mais leve','Try lighter settings')} · {targetLabel(t,result.alternative!)} <ArrowRight size={15}/></button>}
       <TargetOptions t={t} target={target} onChange={setTarget}/>
       <details className="quick-details result-details" key={game.id}><summary><ListFilter size={16}/><span>{t('Ver detalhes dos requisitos','See requirement details')}</span><ChevronDown size={16}/></summary>
         <RequirementsTable t={t} game={game} pc={pc}/>
       </details>
-      {resultRun!==null&&<div className="panel-actions"><button className="secondary" onClick={openCompare}><ArrowLeftRight size={17}/>{t('Simular troca de peças','Simulate replacing parts')}</button><ShareButton t={t} screen="test" game={game} target={target} pc={pc}/></div>}
+      {resultRun!==null&&<PlayAdvice t={t} game={game} pc={pc} target={target} apply={tryTarget} compare={openCompare}/>}
+      <Benchmarks key={game.id} t={t} game={game} pc={pc} target={target}/>
+      {resultRun!==null&&<div className="panel-actions"><button className="secondary" onClick={()=>openCompare()}><ArrowLeftRight size={17}/>{t('Simular troca de peças','Simulate replacing parts')}</button><ShareButton t={t} screen="test" game={game} target={target} pc={pc}/></div>}
     </div>
   </section>
 }
@@ -128,7 +132,7 @@ export default function App() {
   const [game,setGame] = useState(browserRoute.game ?? defaultGame)
   const [target,setTarget] = useState(browserRoute.target)
   const [testPC,setTestPC] = useState(()=>browserRoute.screen==='test'&&browserRoute.shared?browserRoute.shared:restorePC('check'))
-  const [buildPC,setBuildPC] = useState(()=>browserRoute.screen==='build'&&browserRoute.shared?browserRoute.shared:restorePC('build'))
+  const [buildPC,setBuildPC] = useState(()=>browserRoute.sharedBuild ?? cleanBuild(read('mpj-pc-build',emptyBuild)))
   const [inspectionPC,setInspectionPC] = useState<PC|null>(null)
   const [check,setCheck] = useState<{key:string;run:number}|null>(null)
   const [comparePC,setComparePC] = useState<PC|null>(null)
@@ -147,7 +151,7 @@ export default function App() {
   const activePC = inspectionPC ?? testPC
   const readyToTest = completePC(activePC)
   const resultRun = readyToTest && check?.key===checkKey(game,activePC,target) ? check.run : null
-  const readyToBuild = completePC(buildPC)
+  const readyToBuild = buildReady(buildPC)
   useEffect(()=>{ document.documentElement.lang=language==='pt'?'pt-BR':'en' },[language])
   useEffect(()=>{
     function restoreRoute() {
@@ -160,7 +164,7 @@ export default function App() {
       if(next.game) setGame(next.game)
       if(next.shared) {
         if(next.screen==='test') setTestPC(next.shared)
-        if(next.screen==='build') setBuildPC(next.shared)
+        if(next.sharedBuild) setBuildPC(next.sharedBuild)
       }
     }
     window.addEventListener('popstate',restoreRoute)
@@ -195,7 +199,7 @@ export default function App() {
     })
   }
   function updateTest(pc:PC) {setTestPC(pc);save('mpj-pc-check',pc)}
-  function updateBuild(pc:PC) {setBuildPC(pc);save('mpj-pc-build',pc);setNotice('')}
+  function updateBuild(pc:Build) {setBuildPC(pc);save('mpj-pc-build',pc);setNotice('')}
   function toggleFavorite(id:string) {
     const updated=favorites.includes(id)?favorites.filter(item=>item!==id):[...favorites,id]
     setFavorites(updated)
@@ -206,7 +210,7 @@ export default function App() {
   }
   function saveBuild(event:React.FormEvent) {
     event.preventDefault()
-    if(!completePC(buildPC)) {setNotice(t('Escolha CPU, GPU e RAM para salvar.','Choose a CPU, GPU and RAM before saving.'));return}
+    if(!buildReady(buildPC)) {setNotice(t('Selecione processador, placa-mãe, RAM e placa de vídeo para salvar.','Select a CPU, motherboard, RAM, and graphics card before saving.'));return}
     const next=[...savedBuilds,{id:crypto.randomUUID(),name:buildName.trim()||t('Montagem ','Build ')+(savedBuilds.length+1),pc:buildPC}]
     setSavedBuilds(next)
     save('mpj-builds',next)
@@ -267,7 +271,7 @@ export default function App() {
             <button className="primary see-result" disabled={!readyToTest} onClick={showResult}>{t('Ver resultado','See result')} <ArrowRight size={16}/></button>
           </aside>
           <ResultPanel t={t} game={game} pc={activePC} target={target} setTarget={setTarget} resultRun={resultRun}
-            tryTarget={next=>{setTarget(next);runCheck(game,activePC,next)}} favorite={favorites.includes(game.id)} toggleFavorite={()=>toggleFavorite(game.id)} openCompare={()=>{setComparePC({...activePC});requestAnimationFrame(()=>document.getElementById('comparison')?.scrollIntoView({block:'start'}))}} />
+            tryTarget={next=>{setTarget(next);runCheck(game,activePC,next)}} favorite={favorites.includes(game.id)} toggleFavorite={()=>toggleFavorite(game.id)} openCompare={candidate=>{setComparePC({...candidate??activePC});requestAnimationFrame(()=>document.getElementById('comparison')?.scrollIntoView({block:'start'}))}} />
         </div>
         {resultRun!==null&&comparePC&&<section className="panel compare-section" id="comparison"><div className="section-head"><h2>{t('Compare antes de trocar','Compare before upgrading')}</h2><button className="text-button" onClick={()=>setComparePC(null)}>{t('Fechar','Close')}</button></div>
           <div className="comparison-layout"><div><h3>{t('Peças da nova configuração','Parts in the new setup')}</h3><PartsFields t={t} pc={comparePC} onChange={setComparePC}/></div>
@@ -276,14 +280,15 @@ export default function App() {
       </>}
       {screen==='build'&&<>
         <PageTitle t={t} screen="build"/>
+        <BuildPlanner t={t} target={target} setTarget={setTarget} apply={build=>{updateBuild(build);requestAnimationFrame(()=>document.getElementById('build-editor')?.scrollIntoView({block:'start'}))}}/>
         <div className="build-workspace">
-          <aside className="panel pc-panel">
-            <div className="panel-title"><span className="tile"><Cpu size={18}/></span><h2>{t('Sua montagem','Your build')}</h2><button className="text-button" onClick={()=>updateBuild(examplePC)}>{t('Testar com um exemplo','Try an example')}</button></div>
-            <PartsFields t={t} pc={buildPC} onChange={updateBuild}/>
+          <aside className="panel pc-panel" id="build-editor">
+            <div className="panel-title"><span className="tile"><Cpu size={18}/></span><h2>{t('Sua montagem','Your build')}</h2><button className="text-button" onClick={()=>updateBuild(exampleBuild)}>{t('Testar com um exemplo','Try an example')}</button></div>
+            <BuildEditor t={t} build={buildPC} onChange={updateBuild}/>
             <form className="save-form" onSubmit={saveBuild}><label className="plain-field">{t('Nome da montagem','Build name')}<input value={buildName} maxLength={50} onChange={event=>setBuildName(event.target.value)} placeholder={t('Ex. PC 1080p','E.g. 1080p PC')}/></label><button className="primary" type="submit"><Bookmark size={16}/>{t('Salvar montagem','Save build')}</button></form>
             {notice&&<p className="subtle notice" role="status">{notice}</p>}
-            <div className="panel-actions"><ShareButton t={t} screen="build" game={game} target={target} pc={buildPC}/><button className="text-button" onClick={()=>updateBuild(emptyPC)}>{t('Limpar peças','Clear parts')}</button></div>
-            {savedBuilds.length>0&&<div className="saved"><h3>{t('Montagens salvas','Saved builds')}</h3><ul>{savedBuilds.map(item=><li key={item.id}><button className="saved-name" onClick={()=>updateBuild(normalizePC(item.pc))}>{item.name}</button><button className="icon-button" aria-label={t('Excluir ','Delete ')+item.name} onClick={()=>removeBuild(item.id)}><Trash2 size={15}/></button></li>)}</ul></div>}
+            <div className="panel-actions"><ShareButton t={t} screen="build" game={game} target={target} pc={buildPC}/><button className="text-button" onClick={()=>updateBuild(emptyBuild)}>{t('Limpar peças','Clear parts')}</button></div>
+            {savedBuilds.length>0&&<div className="saved"><h3>{t('Montagens salvas','Saved builds')}</h3><ul>{savedBuilds.map(item=><li key={item.id}><button className="saved-name" onClick={()=>updateBuild(cleanBuild(item.pc))}>{item.name}</button><button className="icon-button" aria-label={t('Excluir ','Delete ')+item.name} onClick={()=>removeBuild(item.id)}><Trash2 size={15}/></button></li>)}</ul></div>}
           </aside>
           <section className="panel build-results">
             <div className="panel-title"><span className="tile"><Layers3 size={18}/></span><h2>{t('Jogos para esta montagem','Games for this build')}</h2></div>
@@ -302,11 +307,11 @@ export default function App() {
             </div>
             <ul className="build-list">{buildGames.map(({item,fit})=><li key={item.id}><button className="build-row" onClick={()=>navigate('test',item,buildPC)}><GameCover game={item}/><span><strong>{item.name}</strong><small>{item.genre[language==='pt'?0:1]}{item.space!==null?' · '+storageLabel(item.space):''}</small></span><span className={'fit '+fit}>{status[fit]}</span><ArrowUpRight size={16}/></button><Favorite t={t} name={item.name} active={favorites.includes(item.id)} toggle={()=>toggleFavorite(item.id)}/></li>)}</ul>
             {!buildGames.length&&<p className="empty"><Search size={19}/>{t('Nenhum jogo com esses filtros.','No games match these filters.')}</p>}
-            </> : <p className="empty build-helper"><Cpu size={19}/>{t('Escolha processador, placa de vídeo e memória RAM para ver quais jogos sua montagem atende.','Choose a processor, graphics card, and RAM to see which games match your build.')}</p>}
+            </> : <p className="empty build-helper"><Cpu size={19}/>{t('Escolha processador, placa-mãe, RAM e placa de vídeo para ver quais jogos sua montagem atende.','Choose a processor, motherboard, RAM, and graphics card to see which games match your build.')}</p>}
           </section>
         </div>
       </>}
-      <details className="method panel" id="method"><summary><CircleHelp size={18}/>{t('Como a análise funciona','How the analysis works')}<ArrowDown size={15}/></summary><p>{t('Comparamos CPU, GPU, RAM e tipo de disco com os requisitos de Windows publicados pelos estúdios. Usamos faixas aproximadas para peças equivalentes. Quando a fonte descreve resolução, qualidade e FPS, mostramos a meta oficial. O desempenho real varia com drivers e configurações gráficas.','We compare CPU, GPU, RAM and drive type with published Windows requirements. Similar parts are grouped into approximate tiers. When a source documents resolution, settings and FPS, we show the official target. Actual performance varies with drivers and graphics settings.')}</p><p>{t('O montador analisa desempenho. Para comprar, confira também a compatibilidade entre placa-mãe, memória, fonte e gabinete.','The builder checks performance. Before buying, also check motherboard, RAM, PSU and case compatibility.')}</p></details>
+      <details className="method panel" id="method"><summary><CircleHelp size={18}/>{t('Como a análise funciona','How the analysis works')}<ArrowDown size={15}/></summary><p>{t('Comparamos CPU, GPU, RAM e tipo de disco com os requisitos de Windows publicados pelos estúdios. Usamos faixas aproximadas para peças equivalentes. Quando a fonte descreve resolução, qualidade e FPS, mostramos a meta oficial. O desempenho real varia com drivers e configurações gráficas.','We compare CPU, GPU, RAM and drive type with published Windows requirements. Similar parts are grouped into approximate tiers. When a source documents resolution, settings and FPS, we show the official target. Actual performance varies with drivers and graphics settings.')}</p><p>{t('O montador filtra placa-mãe e RAM por plataforma e confere gabinete e fonte com os dados informados. Antes de comprar, confira a versão da BIOS e a ficha do modelo exato.','The builder filters motherboards and RAM by platform and checks the case and PSU from the details you enter. Check the BIOS version and exact model specifications before buying.')}</p></details>
     </main>
     <footer className="wrap footer"><div><Gamepad2 size={19}/><strong>Meu PC em Jogo</strong></div><p>{t('Configurações e favoritos salvos neste navegador.','Setups and favorites are saved in this browser.')}</p><a href="https://github.com/sauloz20/meu-pc-em-jogo" target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={14}/></a></footer>
   </MotionConfig>

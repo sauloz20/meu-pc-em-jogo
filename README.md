@@ -24,6 +24,12 @@ npm run dev
 
 O simulador analisa requisitos oficiais de Windows publicados na Steam ou no suporte do estúdio. Usa faixas aproximadas para comparação entre modelos de CPU e GPU. Os perfis de Forza Horizon 6 e EA SPORTS FC 26 incluem metas oficiais. Para os demais jogos, o site apresenta a comparação com os requisitos publicados, sem estimar FPS. Hardware sem dados suficientes e requisitos indisponíveis recebem estado indeterminado.
 
-A análise de armazenamento cobre espaço publicado e tipo de disco exigido. A versão atual não verifica conectores, fonte, gabinete, soquete ou preço. Os dados de navegação salvos ficam no navegador. Os links compartilhados contêm as peças e a meta selecionadas.
+A análise de armazenamento cobre espaço publicado e tipo de disco exigido. Os dados de navegação salvos ficam no navegador. Os links compartilhados contêm as peças e a meta selecionadas.
 
 As imagens são servidas pelo CDN da Steam. Marcas e imagens pertencem aos respectivos titulares.
+
+## Montagem, orçamento e benchmarks
+
+O montador filtra CPU, placa-mãe e kits de RAM no catálogo inicial de plataformas. Limites publicados e listas de CPU devem ser conferidos na ficha do fabricante, incluindo a revisão da placa e a versão da BIOS. As verificações de gabinete e fonte comparam as declarações inseridas pelo usuário. O planejador usa orçamentos preenchidos pelo usuário e não busca preços de lojas.
+
+Para enviar um benchmark, faça uma análise no site e abra **Benchmarks da comunidade**. O formulário monta uma issue pública. Revise o conteúdo no GitHub e envie a issue. A lista do site consulta as issues deste repositório com a etiqueta `benchmark-reviewed`. Aplique a etiqueta depois de conferir os dados, o método e, quando houver, a evidência. Testes comunitários são medições daquele PC e cenário, não previsões para outras máquinas.

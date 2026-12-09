@@ -1,4 +1,5 @@
 import { CPUs, GPUs, emptyPC, games, type PC, type Target } from './data'
+import { normalizeBuild, type Build, type Format } from './platform'
 export type Screen = 'home' | 'test' | 'build'
 export const ramChoices = [4,8,12,16,24,32,48,64,96,128]
 export const resolutions = [720,1080,1440,2160]
@@ -24,6 +25,18 @@ export function normalizePC(pc: Partial<PC> | null): PC {
 export function restorePC(screen:'check'|'build') {
   return normalizePC(read('mpj-pc-'+screen,emptyPC))
 }
+export function cleanBuild(value:Partial<Build>) {
+  const positive = (number:unknown) => typeof number==='number'&&Number.isFinite(number)&&number>0 ? number : 0
+  const cables = (number:unknown) => typeof number==='number'&&Number.isInteger(number)&&number>=0 ? number : null
+  return normalizeBuild({...normalizePC(value),
+    boardId:typeof value.boardId==='string'?value.boardId:'',
+    kitId:typeof value.kitId==='string'?value.kitId:'',
+    caseFormat:['ATX','Micro-ATX','Mini-ITX'].includes(value.caseFormat ?? '') ? value.caseFormat as Format:'',
+    caseLimit:positive(value.caseLimit),gpuLength:positive(value.gpuLength),
+    psuWatts:positive(value.psuWatts),requiredWatts:positive(value.requiredWatts),
+    psu8pin:cables(value.psu8pin),gpu8pin:cables(value.gpu8pin),
+  })
+}
 export function getRoute() {
   const url = new URL(location.href)
   const id = url.hash.slice(1)
@@ -41,11 +54,24 @@ export function getRoute() {
   const shared = url.searchParams.has('cpu') || url.searchParams.has('gpu') || url.searchParams.has('ram')
     ? normalizePC({cpu:url.searchParams.get('cpu') as PC['cpu'],gpu:url.searchParams.get('gpu') as PC['gpu'],ram:Number(url.searchParams.get('ram')),drive:url.searchParams.get('drive') as PC['drive']})
     : undefined
-  return { screen, game, target, shared }
+  const sharedBuild = shared && screen==='build'?cleanBuild({...shared,
+    boardId:url.searchParams.get('board') ?? '',kitId:url.searchParams.get('kit') ?? '',
+    caseFormat:(url.searchParams.get('format') ?? '') as Build['caseFormat'],
+    caseLimit:Number(url.searchParams.get('clearance')),gpuLength:Number(url.searchParams.get('length')),
+    psuWatts:Number(url.searchParams.get('psu')),requiredWatts:Number(url.searchParams.get('draw')),
+    psu8pin:url.searchParams.has('pci')?Number(url.searchParams.get('pci')):null,
+    gpu8pin:url.searchParams.has('gpuPci')?Number(url.searchParams.get('gpuPci')):null,
+  }):undefined
+  return { screen, game, target, shared, sharedBuild }
 }
-export function createShareLink(screen:'test'|'build', gameId:string, target:Target, pc:PC) {
+export function createShareLink(screen:'test'|'build', gameId:string, target:Target, pc:PC|Build) {
   const url = new URL(location.pathname,location.origin)
   url.hash = screen==='build' ? 'build' : gameId
-  url.search = new URLSearchParams({res:String(target.resolution),quality:String(target.quality),fps:String(target.fps),cpu:pc.cpu,gpu:pc.gpu,ram:String(pc.ram),drive:pc.drive}).toString()
+  const params = new URLSearchParams({res:String(target.resolution),quality:String(target.quality),fps:String(target.fps),cpu:pc.cpu,gpu:pc.gpu,ram:String(pc.ram),drive:pc.drive})
+  if(screen==='build'&&'boardId' in pc) {
+    const details={board:pc.boardId,kit:pc.kitId,format:pc.caseFormat,clearance:pc.caseLimit||'',length:pc.gpuLength||'',psu:pc.psuWatts||'',draw:pc.requiredWatts||'',pci:pc.psu8pin,gpuPci:pc.gpu8pin}
+    for(const [key,value] of Object.entries(details)) if(value!==''&&value!==null) params.set(key,String(value))
+  }
+  url.search=params.toString()
   return url.toString()
 }

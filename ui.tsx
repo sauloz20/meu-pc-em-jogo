@@ -21,8 +21,8 @@ export function statusLabels(t:Translate):Record<CatalogStatus,string> {
   }
 }
 
-export function Select({label,children,value,onChange,icon}: {label:string;children:ReactNode;value:string|number;onChange:(value:string)=>void;icon?:ReactNode}) {
-  return <label className="field"><span>{icon}{label}</span><div><select value={value} onChange={event=>onChange(event.target.value)}>{children}</select><ChevronDown size={15}/></div></label>
+export function Select({label,children,value,onChange,icon,disabled}: {label:string;children:ReactNode;value:string|number;onChange:(value:string)=>void;icon?:ReactNode;disabled?:boolean}) {
+  return <label className="field"><span>{icon}{label}</span><div><select value={value} disabled={disabled} onChange={event=>onChange(event.target.value)}>{children}</select><ChevronDown size={15}/></div></label>
 }
 
 const cpuOptions = Object.keys(CPUs).sort()

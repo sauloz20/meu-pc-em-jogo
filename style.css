@@ -57,3 +57,40 @@
 .build-results .target-options{margin:0 0 10px}
 .build-helper{padding:12px 0 4px;line-height:1.5}
 @media(max-width:480px){.quick-details summary{flex-wrap:wrap}.quick-details summary small{order:3;flex-basis:100%;text-align:left;padding-left:23px}.quick-details summary small+svg{margin-left:auto}.part-picker-input input{font-size:16px}}
+
+.build-editor .step-heading{margin:15px 0 8px;font-size:15px}
+.build-editor .step-heading:first-child{margin-top:0}
+.build-editor .step-index{width:25px;height:25px;font-size:12px}
+.platform-hint{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+.platform-hint a{display:inline-flex;gap:3px;align-items:center;color:var(--blue)}
+.compat-checks,.upgrade-options,.plan-card ul{list-style:none;padding:0;margin:9px 0 0}
+.compat-checks li,.upgrade-options li,.plan-card li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--border);font-size:12px;line-height:1.4}
+.compat-checks strong{text-align:right}
+.compat-checks .fail{color:var(--amber)}
+.compat-checks .pending,.plan-card li span,.upgrade-options span{color:var(--muted)}
+.build-editor .plain-field{align-content:start}
+.build-editor .target-options-body>.subtle{margin-bottom:9px}
+.build-editor .field select:disabled{color:#a0acc0;opacity:.76;cursor:default}
+.build-editor .quick-details{margin-bottom:9px}
+.build-editor + .save-form{margin-top:14px}
+#build-editor{scroll-margin-top:12px}
+.build-planner{margin-bottom:14px}
+.build-planner summary{display:flex;align-items:center;gap:8px;cursor:pointer}
+.build-planner summary svg{color:var(--lime)}
+.build-planner>p{margin:10px 0;font-size:13px;line-height:1.55;color:var(--muted)}
+.plan-games{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:6px;margin:12px 0;padding:11px;border:1px solid var(--border);border-radius:8px}
+.plan-games legend{color:#e8edfb;font-size:13px;font-weight:700;padding:0 3px}
+.plan-games label,.budget-filter{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px}
+.plan-games input,.budget-filter input{accent-color:var(--lime)}
+.plan-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin:10px 0}
+.plan-card{min-width:0;padding:12px;background:#131d2c;border:1px solid var(--border);border-radius:9px}
+.plan-card h3{color:var(--lime);font-size:16px;margin:0 0 5px}
+.plan-card p,.benchmark-panel p{color:var(--muted);font-size:12px;line-height:1.5;margin:5px 0}
+.plan-card li strong{text-align:right}
+.play-advice .secondary{margin:4px 5px 4px 0}
+.upgrade-options span{display:block;margin-top:2px}
+.benchmark-item{border:1px solid var(--border);padding:9px;border-radius:7px;margin:7px 0}
+.bench-form{margin-top:9px;border-top:1px solid var(--border);padding-top:8px}
+.bench-form .plain-field{margin-top:8px}
+.bench-form textarea{min-height:70px;width:100%;padding:7px 9px;border:1px solid #34415b;border-radius:8px;background:#0d1420;color:#e9effa;font:inherit;resize:vertical}
+.bench-form .subtle svg{vertical-align:middle}
