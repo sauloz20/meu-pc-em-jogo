@@ -29,7 +29,7 @@ export const GPUs = {
   'GTX 770 2 GB': 1, 'Radeon R9 280': 1, 'GTX 1050 Ti': 2, 'Radeon RX 480': 3,
   'Radeon RX 570': 3, 'GTX 1060 6 GB': 4, 'Radeon RX 580': 4, 'GTX 1650': 4,
   'Radeon RX 6500 XT': 4, 'Intel Arc A380': 4, 'GTX 1070': 5,
-  'GTX 1660': 5, 'GTX 1660 Super': 6, 'Radeon RX 5600 XT': 6,
+  'GTX 1660': 5, 'GTX 1660 Super': 6, 'GTX 1660 Ti': 6, 'Radeon RX 5600 XT': 6,
   'RTX 2060': 7, 'RTX 3060 12 GB': 8, 'Radeon RX 6600': 8, 'Intel Arc A580': 8,
   'RTX 3060 Ti': 9, 'RTX 4060': 9, 'Radeon RX 6700 XT': 9, 'Radeon RX 7600': 8,
   'RTX 3070': 10, 'RTX 5060': 10, 'RTX 4060 Ti': 10, 'RTX 4070': 11,
