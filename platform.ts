@@ -26,11 +26,14 @@ export const memoryKits = {
   DDR5:[...common.filter(kit=>kit.perModule>=8),{modules:2,perModule:24},{modules:2,perModule:48},{modules:2,perModule:64}],
 } as const
 
+export type Accessories = { cooler:string; psu:string; caseModel:string; fans:number; extras:string }
+export const emptyAccessories: Accessories = {cooler:'',psu:'',caseModel:'',fans:0,extras:''}
 export type Build = PC & {
+  accessories: Accessories
   boardId: string; kitId: string; caseFormat: Format|''; caseLimit: number; gpuLength: number
   psuWatts: number; requiredWatts: number; psu8pin: number|null; gpu8pin: number|null
 }
-export const emptyBuild: Build = {cpu:'',gpu:'',ram:0,drive:'',boardId:'',kitId:'',caseFormat:'',caseLimit:0,gpuLength:0,psuWatts:0,requiredWatts:0,psu8pin:null,gpu8pin:null}
+export const emptyBuild: Build = {accessories:emptyAccessories,cpu:'',gpu:'',ram:0,drive:'',boardId:'',kitId:'',caseFormat:'',caseLimit:0,gpuLength:0,psuWatts:0,requiredWatts:0,psu8pin:null,gpu8pin:null}
 export const compatibleBoards = (cpu: PC['cpu']) => cpu ? boards.filter(board=>board.cpus.includes(cpu)) : []
 export const boardById = (id: string) => boards.find(board=>board.id===id)
 export function availableKits(cpu:PC['cpu'], boardId:string) {

@@ -30,6 +30,6 @@ As imagens são servidas pelo CDN da Steam. Marcas e imagens pertencem aos respe
 
 ## Montagem, orçamento e benchmarks
 
-O montador filtra CPU, placa-mãe e kits de RAM no catálogo inicial de plataformas. Limites publicados e listas de CPU devem ser conferidos na ficha do fabricante, incluindo a revisão da placa e a versão da BIOS. As verificações de gabinete e fonte comparam as declarações inseridas pelo usuário. O planejador usa orçamentos preenchidos pelo usuário e não busca preços de lojas.
+O montador guia a escolha por categoria. Depois das peças principais, é possível registrar novas informações sobre cooler, fonte, gabinete, ventoinhas e extras, ou avançar para a revisão. Placa-mãe e RAM são filtradas pelo catálogo inicial de plataformas. Limites publicados e listas de CPU devem ser conferidos na ficha do fabricante, incluindo a revisão da placa e a versão da BIOS. As verificações de gabinete e fonte comparam as declarações inseridas pelo usuário. O planejador usa orçamentos preenchidos pelo usuário e não busca preços de lojas.
 
 Para enviar um benchmark, faça uma análise no site e abra **Benchmarks da comunidade**. O formulário monta uma issue pública. Revise o conteúdo no GitHub e envie a issue. A lista do site consulta as issues deste repositório com a etiqueta `benchmark-reviewed`. Aplique a etiqueta depois de conferir os dados, o método e, quando houver, a evidência. Testes comunitários são medições daquele PC e cenário, não previsões para outras máquinas.

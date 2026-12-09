@@ -1,5 +1,5 @@
 import { CPUs, GPUs, emptyPC, games, type PC, type Target } from './data'
-import { normalizeBuild, type Build, type Format } from './platform'
+import { emptyAccessories, normalizeBuild, type Build, type Format } from './platform'
 export type Screen = 'home' | 'test' | 'build'
 export const ramChoices = [4,8,12,16,24,32,48,64,96,128]
 export const resolutions = [720,1080,1440,2160]
@@ -28,7 +28,10 @@ export function restorePC(screen:'check'|'build') {
 export function cleanBuild(value:Partial<Build>) {
   const positive = (number:unknown) => typeof number==='number'&&Number.isFinite(number)&&number>0 ? number : 0
   const cables = (number:unknown) => typeof number==='number'&&Number.isInteger(number)&&number>=0 ? number : null
+  const accessories = value.accessories ?? emptyAccessories
+  const model = (text:unknown) => typeof text==='string'?text.trim().slice(0,100):''
   return normalizeBuild({...normalizePC(value),
+    accessories:{cooler:model(accessories.cooler),psu:model(accessories.psu),caseModel:model(accessories.caseModel),fans:Math.min(20,cables(accessories.fans)??0),extras:model(accessories.extras)},
     boardId:typeof value.boardId==='string'?value.boardId:'',
     kitId:typeof value.kitId==='string'?value.kitId:'',
     caseFormat:['ATX','Micro-ATX','Mini-ITX'].includes(value.caseFormat ?? '') ? value.caseFormat as Format:'',
@@ -56,6 +59,7 @@ export function getRoute() {
     : undefined
   const sharedBuild = shared && screen==='build'?cleanBuild({...shared,
     boardId:url.searchParams.get('board') ?? '',kitId:url.searchParams.get('kit') ?? '',
+    accessories:{cooler:url.searchParams.get('cooler')??'',psu:url.searchParams.get('psuModel')??'',caseModel:url.searchParams.get('caseModel')??'',fans:Number(url.searchParams.get('fans')),extras:url.searchParams.get('extras')??''},
     caseFormat:(url.searchParams.get('format') ?? '') as Build['caseFormat'],
     caseLimit:Number(url.searchParams.get('clearance')),gpuLength:Number(url.searchParams.get('length')),
     psuWatts:Number(url.searchParams.get('psu')),requiredWatts:Number(url.searchParams.get('draw')),
@@ -69,7 +73,7 @@ export function createShareLink(screen:'test'|'build', gameId:string, target:Tar
   url.hash = screen==='build' ? 'build' : gameId
   const params = new URLSearchParams({res:String(target.resolution),quality:String(target.quality),fps:String(target.fps),cpu:pc.cpu,gpu:pc.gpu,ram:String(pc.ram),drive:pc.drive})
   if(screen==='build'&&'boardId' in pc) {
-    const details={board:pc.boardId,kit:pc.kitId,format:pc.caseFormat,clearance:pc.caseLimit||'',length:pc.gpuLength||'',psu:pc.psuWatts||'',draw:pc.requiredWatts||'',pci:pc.psu8pin,gpuPci:pc.gpu8pin}
+    const details={board:pc.boardId,kit:pc.kitId,format:pc.caseFormat,clearance:pc.caseLimit||'',length:pc.gpuLength||'',psu:pc.psuWatts||'',draw:pc.requiredWatts||'',pci:pc.psu8pin,gpuPci:pc.gpu8pin,cooler:pc.accessories.cooler,psuModel:pc.accessories.psu,caseModel:pc.accessories.caseModel,fans:pc.accessories.fans||'',extras:pc.accessories.extras}
     for(const [key,value] of Object.entries(details)) if(value!==''&&value!==null) params.set(key,String(value))
   }
   url.search=params.toString()

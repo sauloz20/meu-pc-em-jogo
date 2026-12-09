@@ -6,7 +6,8 @@ import { analyze, assess, catalogStatus, completePC, type CatalogStatus, type Pa
 import { cleanBuild, createShareLink, defaultGame, getRoute, read, restorePC, save, steamRanking, type Screen } from './session'
 import { CatalogControls, Favorite, GameCover, PartsFields, Select, TargetOptions, memoryLabel, partLabels, statusLabels, storageLabel, targetLabel, type CatalogFilter, type Translate } from './ui'
 import { HardwareHelp } from './part-picker'
-import { BuildEditor, BuildPlanner } from './advanced-builder'
+import { BuildPlanner } from './advanced-builder'
+import { BuildWizard } from './build-wizard'
 import { Benchmarks, PlayAdvice } from './game-features'
 import { buildReady, emptyBuild, type Build } from './platform'
 import './style.css'
@@ -138,6 +139,7 @@ export default function App() {
   const [comparePC,setComparePC] = useState<PC|null>(null)
   const [favorites,setFavorites] = useState<string[]>(()=>read('mpj-favorites',[]))
   const [savedBuilds,setSavedBuilds] = useState<SavedBuild[]>(()=>read('mpj-builds',[]))
+  const [wizardRevision,setWizardRevision] = useState(0)
   const [buildName,setBuildName] = useState('')
   const [notice,setNotice] = useState('')
   const [homeQuery,setHomeQuery] = useState('')
@@ -164,7 +166,10 @@ export default function App() {
       if(next.game) setGame(next.game)
       if(next.shared) {
         if(next.screen==='test') setTestPC(next.shared)
-        if(next.sharedBuild) setBuildPC(next.sharedBuild)
+        if(next.sharedBuild) {
+          setBuildPC(next.sharedBuild)
+          setWizardRevision(revision=>revision+1)
+        }
       }
     }
     window.addEventListener('popstate',restoreRoute)
@@ -200,6 +205,12 @@ export default function App() {
   }
   function updateTest(pc:PC) {setTestPC(pc);save('mpj-pc-check',pc)}
   function updateBuild(pc:Build) {setBuildPC(pc);save('mpj-pc-build',pc);setNotice('')}
+  function loadBuild(build:Build) {
+    updateBuild(build)
+    setBuildName('')
+    setWizardRevision(revision=>revision+1)
+    requestAnimationFrame(()=>document.getElementById('build-editor')?.scrollIntoView({block:'start'}))
+  }
   function toggleFavorite(id:string) {
     const updated=favorites.includes(id)?favorites.filter(item=>item!==id):[...favorites,id]
     setFavorites(updated)
@@ -280,16 +291,17 @@ export default function App() {
       </>}
       {screen==='build'&&<>
         <PageTitle t={t} screen="build"/>
-        <BuildPlanner t={t} target={target} setTarget={setTarget} apply={build=>{updateBuild(build);requestAnimationFrame(()=>document.getElementById('build-editor')?.scrollIntoView({block:'start'}))}}/>
-        <div className="build-workspace">
-          <aside className="panel pc-panel" id="build-editor">
-            <div className="panel-title"><span className="tile"><Cpu size={18}/></span><h2>{t('Sua montagem','Your build')}</h2><button className="text-button" onClick={()=>updateBuild(exampleBuild)}>{t('Testar com um exemplo','Try an example')}</button></div>
-            <BuildEditor t={t} build={buildPC} onChange={updateBuild}/>
-            <form className="save-form" onSubmit={saveBuild}><label className="plain-field">{t('Nome da montagem','Build name')}<input value={buildName} maxLength={50} onChange={event=>setBuildName(event.target.value)} placeholder={t('Ex. PC 1080p','E.g. 1080p PC')}/></label><button className="primary" type="submit"><Bookmark size={16}/>{t('Salvar montagem','Save build')}</button></form>
+        <BuildPlanner t={t} target={target} setTarget={setTarget} apply={loadBuild}/>
+        {savedBuilds.length>0&&<details className="panel wizard-saved"><summary>{t('Montagens salvas','Saved builds')}</summary>
+          <ul>{savedBuilds.map(item=><li key={item.id}><button className="saved-name" onClick={()=>loadBuild(cleanBuild(item.pc))}>{item.name}</button><button className="icon-button" aria-label={t('Excluir ','Delete ')+item.name} onClick={()=>removeBuild(item.id)}><Trash2 size={15}/></button></li>)}</ul>
+        </details>}
+        <BuildWizard key={wizardRevision} t={t} build={buildPC} update={updateBuild} onExample={()=>loadBuild(exampleBuild)}>
+          <section className="panel wizard-save">
+            <form className="save-form" onSubmit={saveBuild}><label className="plain-field">{t('Nome da montagem','Build name')}<input value={buildName} maxLength={50} onChange={event=>setBuildName(event.target.value)} placeholder={t('Ex.: PC 1080p','E.g. 1080p PC')}/></label><button className="primary" type="submit"><Bookmark size={16}/>{t('Salvar montagem','Save build')}</button></form>
             {notice&&<p className="subtle notice" role="status">{notice}</p>}
-            <div className="panel-actions"><ShareButton t={t} screen="build" game={game} target={target} pc={buildPC}/><button className="text-button" onClick={()=>updateBuild(emptyBuild)}>{t('Limpar peças','Clear parts')}</button></div>
-            {savedBuilds.length>0&&<div className="saved"><h3>{t('Montagens salvas','Saved builds')}</h3><ul>{savedBuilds.map(item=><li key={item.id}><button className="saved-name" onClick={()=>updateBuild(cleanBuild(item.pc))}>{item.name}</button><button className="icon-button" aria-label={t('Excluir ','Delete ')+item.name} onClick={()=>removeBuild(item.id)}><Trash2 size={15}/></button></li>)}</ul></div>}
-          </aside>
+            <div className="panel-actions"><ShareButton t={t} screen="build" game={game} target={target} pc={buildPC}/><button className="text-button" onClick={()=>loadBuild(emptyBuild)}>{t('Limpar peças da montagem','Clear build parts')}</button></div>
+          </section>
+
           <section className="panel build-results">
             <div className="panel-title"><span className="tile"><Layers3 size={18}/></span><h2>{t('Jogos para esta montagem','Games for this build')}</h2></div>
             <TargetOptions t={t} target={target} onChange={setTarget}/>
@@ -309,7 +321,7 @@ export default function App() {
             {!buildGames.length&&<p className="empty"><Search size={19}/>{t('Nenhum jogo com esses filtros.','No games match these filters.')}</p>}
             </> : <p className="empty build-helper"><Cpu size={19}/>{t('Escolha processador, placa-mãe, RAM e placa de vídeo para ver quais jogos sua montagem atende.','Choose a processor, motherboard, RAM, and graphics card to see which games match your build.')}</p>}
           </section>
-        </div>
+        </BuildWizard>
       </>}
       <details className="method panel" id="method"><summary><CircleHelp size={18}/>{t('Como a análise funciona','How the analysis works')}<ArrowDown size={15}/></summary><p>{t('Comparamos CPU, GPU, RAM e tipo de disco com os requisitos de Windows publicados pelos estúdios. Usamos faixas aproximadas para peças equivalentes. Quando a fonte descreve resolução, qualidade e FPS, mostramos a meta oficial. O desempenho real varia com drivers e configurações gráficas.','We compare CPU, GPU, RAM and drive type with published Windows requirements. Similar parts are grouped into approximate tiers. When a source documents resolution, settings and FPS, we show the official target. Actual performance varies with drivers and graphics settings.')}</p><p>{t('O montador filtra placa-mãe e RAM por plataforma e confere gabinete e fonte com os dados informados. Antes de comprar, confira a versão da BIOS e a ficha do modelo exato.','The builder filters motherboards and RAM by platform and checks the case and PSU from the details you enter. Check the BIOS version and exact model specifications before buying.')}</p></details>
     </main>
