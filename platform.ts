@@ -1,11 +1,12 @@
-import type { CPU, PC } from './data.ts'
+import { CPUs, type CPU, type PC } from './data.ts'
+import { cpuInfo } from './hardware-catalog.ts'
 
 export type DDR = 'DDR3'|'DDR4'|'DDR5'
 export type Format = 'Micro-ATX'|'ATX'|'Mini-ITX'
 
 type Board = {
   id: string; name: string; socket: string; ddr: DDR; maxGB: number; slots: number; format: Format
-  cpus: CPU[]; source: string
+  cpus: CPU[]; source: string; pending?: boolean
 }
 const am4: CPU[] = ['AMD Ryzen 5 3600','AMD Ryzen 7 3700X','AMD Ryzen 5 4600G','AMD Ryzen 5 5500','AMD Ryzen 5 5600','AMD Ryzen 5 5600G','AMD Ryzen 5 5600X','AMD Ryzen 7 5700G','AMD Ryzen 7 5700X','AMD Ryzen 7 5800X3D']
 const am5: CPU[] = ['AMD Ryzen 5 7500F','AMD Ryzen 5 7600','AMD Ryzen 7 7700','AMD Ryzen 7 7800X3D','AMD Ryzen 7 9800X3D']
@@ -18,7 +19,7 @@ export const boards: Board[] = [
   {id:'b760m-ddr5',name:'MSI PRO B760M-A WIFI (DDR5)',socket:'LGA1700',ddr:'DDR5',maxGB:256,slots:4,format:'Micro-ATX',cpus:lga1700,source:'https://www.msi.com/Motherboard/PRO-B760M-A-WIFI/Specification'},
   {id:'b650m-a-wifi',name:'MSI PRO B650M-A WIFI',socket:'AM5',ddr:'DDR5',maxGB:256,slots:4,format:'Micro-ATX',cpus:am5,source:'https://www.msi.com/Motherboard/PRO-B650M-A-WIFI/Specification'},
 ]
-export const desktopCPUs = [...new Set(boards.flatMap(board=>board.cpus))].sort()
+export const desktopCPUs = Object.keys(CPUs).filter(cpu=>cpuInfo(cpu).kind==='desktop').sort()
 const common = [{modules:1,perModule:8},{modules:2,perModule:4},{modules:2,perModule:8},{modules:2,perModule:16},{modules:2,perModule:32}]
 export const memoryKits = {
   DDR3:[...common.slice(0,3),{modules:1,perModule:4}],
@@ -34,8 +35,15 @@ export type Build = PC & {
   psuWatts: number; requiredWatts: number; psu8pin: number|null; gpu8pin: number|null
 }
 export const emptyBuild: Build = {accessories:emptyAccessories,cpu:'',gpu:'',ram:0,drive:'',boardId:'',kitId:'',caseFormat:'',caseLimit:0,gpuLength:0,psuWatts:0,requiredWatts:0,psu8pin:null,gpu8pin:null}
-export const compatibleBoards = (cpu: PC['cpu']) => cpu ? boards.filter(board=>board.cpus.includes(cpu)) : []
-export const boardById = (id: string) => boards.find(board=>board.id===id)
+const manualBoards: Board[] = (['DDR3','DDR4','DDR5'] as DDR[]).map(ddr=>({
+  id:'manual-'+ddr,name:ddr,socket:'',ddr,maxGB:0,slots:0,format:'Micro-ATX',cpus:[],source:'',pending:true,
+}))
+export function compatibleBoards(cpu:PC['cpu']) {
+  if(!cpu || !Object.hasOwn(CPUs,cpu) || cpuInfo(cpu).kind!=='desktop') return []
+  const listed = boards.filter(board=>board.cpus.includes(cpu))
+  return listed.length ? listed : manualBoards
+}
+export const boardById = (id: string) => boards.find(board=>board.id===id) ?? manualBoards.find(board=>board.id===id)
 export function availableKits(cpu:PC['cpu'], boardId:string) {
   const choices = compatibleBoards(cpu)
   const active = choices.find(board=>board.id===boardId)
@@ -44,7 +52,7 @@ export function availableKits(cpu:PC['cpu'], boardId:string) {
   if (!selected.length) return []
   const ddr = selected[0].ddr
   return memoryKits[ddr].map(kit=>({...kit,ddr,capacity:kit.modules*kit.perModule,id:ddr+'-'+kit.modules+'x'+kit.perModule}))
-    .filter(kit=>selected.some(board=>kit.modules<=board.slots&&kit.capacity<=board.maxGB))
+    .filter(kit=>selected.some(board=>board.pending || (kit.modules<=board.slots&&kit.capacity<=board.maxGB)))
 }
 export function normalizeBuild(value: Partial<Build>): Build {
   const next: Build = {...emptyBuild,...value}
@@ -73,8 +81,8 @@ const formats: Record<Format,number> = {'Mini-ITX':1,'Micro-ATX':2,ATX:3}
 export function checkBuild(build:Build) {
   const board = boardById(build.boardId)
   return {
-    platform: build.boardId&&build.kitId ? (availableKits(build.cpu,build.boardId).some(kit=>kit.id===build.kitId)&&compatibleBoards(build.cpu).some(item=>item.id===build.boardId)?'pass':'fail') : 'pending',
-    caseBoard: fits(build.caseFormat?formats[build.caseFormat]:null,board?formats[board.format]:null),
+    platform: build.boardId&&build.kitId&&!board?.pending ? (availableKits(build.cpu,build.boardId).some(kit=>kit.id===build.kitId)&&compatibleBoards(build.cpu).some(item=>item.id===build.boardId)?'pass':'fail') : 'pending',
+    caseBoard: fits(build.caseFormat?formats[build.caseFormat]:null,board&&!board.pending?formats[board.format]:null),
     clearance: fits(build.caseLimit||null,build.gpuLength||null),
     power: fits(build.psuWatts||null,build.requiredWatts||null),
     connectors: fits(build.psu8pin,build.gpu8pin),

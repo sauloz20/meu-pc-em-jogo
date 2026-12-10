@@ -1,12 +1,11 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ChevronDown, CircleHelp, Search, X } from 'lucide-react'
 import type { Translate } from './ui'
+import { nameMatches } from './hardware-catalog'
 
-const searchKey = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
-
-export function PartPicker({t,label,icon,placeholder,options,value,onChange}: {
+export function PartPicker({t,label,icon,placeholder,options,value,onChange,keywords}: {
   t: Translate; label: string; icon: ReactNode; placeholder: string
-  options: string[]; value: string; onChange: (value: string) => void
+  options: string[]; value: string; onChange: (value: string) => void; keywords?: (option:string)=>string
 }) {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -14,8 +13,8 @@ export function PartPicker({t,label,icon,placeholder,options,value,onChange}: {
   const [expanded, setExpanded] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(-1)
-  const terms = query.trim().split(/\s+/).map(searchKey)
-  const matches = options.filter(option => terms.every(term => searchKey(option).includes(term)))
+  const found = expanded ? options.filter(option=>nameMatches(option+(keywords ? " "+keywords(option) : ""),query)) : []
+  const matches = found.slice(0,50)
   const activeOption = active >= 0 && active < matches.length ? id + '-option-' + active : undefined
   useEffect(()=>{
     if(active >= 0) list.current?.children.item(active)?.scrollIntoView({block:'nearest'})
@@ -67,6 +66,7 @@ export function PartPicker({t,label,icon,placeholder,options,value,onChange}: {
           className={index===active?'highlighted':''} onMouseDown={event=>event.preventDefault()}
           onClick={()=>select(option)}>{option}</li>)}
       </ul>
+      {found.length>matches.length&&<p role="status">{found.length} {t('modelos encontrados. Digite o modelo para reduzir a lista.','models found. Type the model to narrow the list.')}</p>}
       {!matches.length&&<p role="status">{t('Nenhuma peça encontrada. Tente parte do nome ou do número.','No parts found. Try part of the name or model number.')}</p>}
     </div>
   </div>

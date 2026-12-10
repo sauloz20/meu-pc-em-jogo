@@ -156,3 +156,4 @@
 @media(max-width:960px){.wizard-layout{grid-template-columns:minmax(0,1fr) minmax(200px,230px)}}
 @media(max-width:745px){.wizard-cards{grid-template-columns:1fr}}
 @media(max-width:650px){.wizard-layout{grid-template-columns:1fr}.wizard-summary{position:static}.wizard-summary-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.wizard-actions{padding:7px}.wizard-actions .primary,.wizard-actions .secondary{font-size:12px;padding:0 8px}.wizard-actions p{font-size:11px}.wizard-card-button{padding:9px}.wizard-card>.external{margin-left:61px}}
+.catalog-more{margin-top:12px}

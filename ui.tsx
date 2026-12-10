@@ -4,6 +4,7 @@ import { CPUs, GPUs, type CPU, type Game, type GPU, type PC, type Target } from 
 import { type CatalogStatus, type Part } from './engine'
 import { frameRates, ramChoices, resolutions } from './session'
 import { PartPicker } from './part-picker'
+import { gpuInfo } from './hardware-catalog'
 
 export type Translate = (pt: string, en: string) => string
 export const qualities = (t:Translate) => [t('Baixo','Low'),t('Médio','Medium'),t('Alto','High'),'Ultra']
@@ -32,7 +33,7 @@ export function PartsFields({t,pc,onChange}: {t:Translate;pc:PC;onChange:(pc:PC)
   return <div className="parts-fields">
     <PartPicker t={t} icon={<Cpu size={15}/>} label={t('Processador','Processor')} options={cpuOptions}
       placeholder={t('Ex.: Ryzen 5 5500','E.g. Ryzen 5 5500')} value={pc.cpu} onChange={cpu=>onChange({...pc,cpu:cpu as CPU|''})}/>
-    <PartPicker t={t} icon={<Layers3 size={15}/>} label={t('Placa de vídeo','Graphics card')} options={gpuOptions}
+    <PartPicker t={t} icon={<Layers3 size={15}/>} label={t('Placa de vídeo','Graphics card')} options={gpuOptions} keywords={option=>gpuInfo(option).brand}
       placeholder={t('Ex.: GTX 1660 Super','E.g. GTX 1660 Super')} value={pc.gpu} onChange={gpu=>onChange({...pc,gpu:gpu as GPU|''})}/>
     <div className="pair">
       <Select icon={<MemoryStick size={15}/>} label={t('Memória RAM','RAM')} value={pc.ram} onChange={ram=>onChange({...pc,ram:Number(ram)})}>

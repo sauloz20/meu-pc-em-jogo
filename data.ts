@@ -1,4 +1,6 @@
-export const CPUs = {
+import { cpuNames, gpuNames } from './hardware-catalog.ts'
+
+const ratedCPUs = {
   'Intel Core i5-750': 0, 'Intel Core i5-4430': 1, 'Intel Core i3-6300': 1,
   'AMD FX-4350': 1, 'AMD FX-9590': 2, 'Intel Core i7-4770': 2,
   'Intel Core i5-6600': 2, 'AMD Ryzen 5 1400': 3, 'Intel Core i7-6700K': 3,
@@ -17,7 +19,7 @@ export const CPUs = {
   'AMD Ryzen 7 7840HS (Laptop)': null,
 } as const
 
-export const GPUs = {
+export const ratedGPUs: Record<string, number|null> = {
   'Radeon HD 7790 2 GB': 0, 'GTX 950': 1, 'GTX 960 2 GB': 2, 'Radeon R7 370 2 GB': 2,
   'GTX 970': 3, 'Radeon R9 290': 3, 'Radeon RX 470': 3, 'GTX 1060 3 GB': 3,
   'Radeon RX 580 4 GB': 4, 'GTX 1630': 2, 'Radeon RX 6400': 3,
@@ -37,6 +39,8 @@ export const GPUs = {
   'RTX 3060 (Laptop)': null, 'RTX 4060 (Laptop)': null, 'Radeon 780M (Integrated)': null,
 } as const
 
+export const CPUs: Record<string, number|null> = {...Object.fromEntries(cpuNames.map(name=>[name,null])),...ratedCPUs}
+export const GPUs: Record<string, number|null> = {...Object.fromEntries(gpuNames.map(name=>[name,null])),...ratedGPUs}
 export type CPU = keyof typeof CPUs
 export type GPU = keyof typeof GPUs
 export type PC = {cpu: CPU | ''; gpu: GPU | ''; ram: number; drive: '' | 'ssd' | 'hdd'}

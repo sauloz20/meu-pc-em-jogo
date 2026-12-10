@@ -1,4 +1,4 @@
-import { CPUs, GPUs, type CPU, type Game, type PC, type Requirements, type Target } from './data.ts'
+import { CPUs, GPUs, ratedGPUs, type CPU, type Game, type PC, type Requirements, type Target } from './data.ts'
 
 export type Status = 'pass' | 'fail' | 'unknown'
 export type Part = 'cpu' | 'gpu' | 'ram' | 'drive'
@@ -28,7 +28,7 @@ export function assess(game: Game, pc: PC, requirement: Requirements): Record<Pa
     ? (cpuSpec.cores >= cpuBaseline.cores && cpuSpec.baseGHz >= cpuBaseline.baseGHz ? 'pass' : 'fail')
     : compare(pc.cpu, requirement.cpu, CPUs)
   let gpu = compare(pc.gpu, requirement.gpu, GPUs)
-  if (pc.gpu && requirement.gpuRule) gpu = 'pass'
+  if (pc.gpu && (requirement.gpuRule==='any' || (requirement.gpuRule==='dx11-1gb' && ratedGPUs[pc.gpu]!=null))) gpu = 'pass'
   if (game.id === 'forza-horizon-6' && unsupportedForza.has(pc.gpu)) gpu = 'fail'
   return {
     cpu,

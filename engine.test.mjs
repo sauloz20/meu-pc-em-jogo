@@ -63,3 +63,20 @@ assert(proposals.every(item=>item.ddr==='DDR4'))
 const upgrades = optionsForGame(forza,{...examplePC,cpu:'AMD Ryzen 5 5600X'},high1440,games)
 assert(upgrades.some(item=>item.part==='gpu'&&item.meetsTarget))
 console.log('Compatibility, quotes, game plans, and candidate upgrades passed.')
+
+import { cpuInfo, gpuInfo, nameMatches } from './hardware-catalog.ts'
+import { CPUs, GPUs } from './data.ts'
+assert(Object.keys(CPUs).length > 1000)
+assert(Object.keys(GPUs).length > 2300)
+assert.equal(CPUs['AMD Ryzen 7 5700X3D'],null)
+assert.equal(GPUs['RTX 5090'],null)
+assert.equal(gpuInfo('RTX 5090 (Laptop)').kind,'mobile')
+assert.equal(gpuInfo('Radeon 780M').kind,'integrated')
+assert.equal(cpuInfo('Intel Xeon E5-2680 V4').brand,'Intel')
+assert(nameMatches('Intel Xeon E5-2680 V4','xeon e5 2680'))
+const catalogOnly = 'AMD Ryzen 7 5700X3D'
+assert(compatibleBoards(catalogOnly).every(board=>board.pending))
+assert(availableKits(catalogOnly,'manual-DDR4').every(kit=>kit.ddr==='DDR4'))
+assert.equal(checkBuild({...emptyBuild,cpu:catalogOnly,boardId:'manual-DDR4',kitId:'DDR4-2x8'}).platform,'pending')
+assert.equal(analyze(game('counter-strike-2'),{...examplePC,gpu:'RTX 5090'},high1080).minimum.gpu,'unknown')
+console.log('Expanded catalog, mobile variants, and manual DDR checks passed.')

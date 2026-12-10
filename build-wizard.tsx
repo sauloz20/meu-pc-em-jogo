@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, ClipboardList, Cpu, Fan, HardDrive, Layers3, ListChecks, MemoryStick, Plus, Search, Server, Wrench, Zap } from 'lucide-react'
 import { GPUs, type GPU } from './data'
+import { cpuInfo, gpuInfo, nameMatches } from './hardware-catalog'
 import { availableKits, boardById, checkBuild, compatibleBoards, desktopCPUs, updatePlatform, type Accessories, type Build } from './platform'
 import { Select, type Translate } from './ui'
 
@@ -19,9 +20,8 @@ const steps = [
 ] as const
 const core = 5
 const review = steps.length-1
-const gpus = Object.keys(GPUs).filter(name=>!name.includes('(')).sort()
+const gpus = Object.keys(GPUs).filter(name=>gpuInfo(name).kind==='desktop').sort()
 type CatalogCard = {id:string;title:string;meta:string;tag?:string;source?:string;family?:string;choose:()=>void}
-const inQuery = (value:string) => value.toLowerCase().replace(/[^a-z0-9]/g,'')
 const labels = (step:typeof steps[number],t:Translate) => t(step.title[0],step.title[1])
 
 function NumberField({label,value,min=0,max,onChange}: {label:string;value:number|null;min?:number;max:number;onChange:(value:number|null)=>void}) {
@@ -39,19 +39,20 @@ function ModelField({label,value,example,onChange}: {label:string;value:string;e
 function ComponentCatalog({t,cards,selected,step}: {t:Translate;cards:CatalogCard[];selected:string;step:typeof steps[number]}) {
   const [query,setQuery]=useState('')
   const [brand,setBrand]=useState('')
+  const [limit,setLimit]=useState(24)
   const Icon=step.icon
   const brands=[...new Set(cards.map(card=>card.family).filter(Boolean))]
   const shown=cards.filter(card=>
-    (!brand || card.family===brand) && inQuery(card.title+' '+card.meta+' '+(card.tag??'')).includes(inQuery(query)))
+    (!brand || card.family===brand) && nameMatches(card.title+' '+card.meta+' '+(card.tag??''),query))
   return <>
     <label className="wizard-search"><Search size={18}/><input type="search"
       aria-label={t('Buscar nesta etapa','Search in this step')} placeholder={t('Buscar por nome ou modelo','Search by name or model')} value={query}
-      onChange={event=>setQuery(event.target.value)}/></label>
+      onChange={event=>{setQuery(event.target.value);setLimit(24)}}/></label>
     {brands.length>1&&<div className="filter-list wizard-filters" role="group" aria-label={t('Filtrar por marca','Filter by brand')}>
-      <button type="button" aria-pressed={!brand} onClick={()=>setBrand('')}>{t('Todas','All')}</button>
-      {brands.map(name=><button type="button" key={name} aria-pressed={brand===name} onClick={()=>setBrand(name??'')}>{name}</button>)}
+      <button type="button" aria-pressed={!brand} onClick={()=>{setBrand('');setLimit(24)}}>{t('Todas','All')}</button>
+      {brands.map(name=><button type="button" key={name} aria-pressed={brand===name} onClick={()=>{setBrand(name??'');setLimit(24)}}>{name}</button>)}
     </div>}
-    <div className="wizard-cards">{shown.map(card=><article key={card.id} className={'wizard-card'+(card.id===selected?' is-selected':'')}>
+    <div className="wizard-cards">{shown.slice(0,limit).map(card=><article key={card.id} className={'wizard-card'+(card.id===selected?' is-selected':'')}>
       <button className="wizard-card-button" type="button" aria-pressed={card.id===selected} onClick={card.choose}>
         <span className="wizard-card-icon"><Icon size={24}/></span>
         <span className="wizard-card-info">{card.tag&&<small>{card.tag}</small>}<strong>{card.title}</strong><span>{card.meta}</span></span>
@@ -60,6 +61,7 @@ function ComponentCatalog({t,cards,selected,step}: {t:Translate;cards:CatalogCar
       </button>
       {card.source&&<a className="external" href={card.source} target="_blank" rel="noreferrer">{t('Ficha do fabricante','Manufacturer specs')} <ArrowUpRight size={13}/></a>}
     </article>)}</div>
+    {shown.length>limit&&<button type="button" className="secondary catalog-more" onClick={()=>setLimit(value=>value+24)}>{t('Mostrar mais modelos','Show more models')} · {shown.length-limit}</button>}
     {!shown.length&&<p className="empty"><Search size={18}/>{t('Nenhuma peça encontrada nesta etapa.','No parts match this step.')}</p>}
   </>
 }
@@ -71,7 +73,7 @@ export function BuildWizard({t,build,update,children,onExample}: {
   const ram = availableKits(build.cpu,build.boardId).find(kit=>kit.id===build.kitId)
   const checks=checkBuild(build)
   const componentNames = [
-    build.cpu,board?.name ?? '',ram?ram.ddr+' · '+ram.modules+' × '+ram.perModule+' GB':'',build.gpu,build.drive.toUpperCase(),
+    build.cpu,board?.pending?t('Plataforma manual ','Manual platform ')+board.ddr:board?.name ?? '',ram?ram.ddr+' · '+ram.modules+' × '+ram.perModule+' GB':'',build.gpu,build.drive.toUpperCase(),
     build.accessories.cooler,build.accessories.psu || (build.psuWatts?build.psuWatts+' W':''),
     build.accessories.caseModel || build.caseFormat,build.accessories.fans?String(build.accessories.fans):'',build.accessories.extras,
   ]
@@ -115,20 +117,20 @@ export function BuildWizard({t,build,update,children,onExample}: {
     case 'cpu':
       cards=desktopCPUs.map(cpu=>{
         const eligible=compatibleBoards(cpu)
-        const memory=[...new Set(eligible.map(item=>item.ddr))]
-        const family=cpu.startsWith('AMD')?'AMD':'Intel'
-        return {id:cpu,title:cpu,family,tag:eligible[0]?.socket,meta:memory.join(' / '),choose:()=>set({cpu})}
+        const verified=eligible.filter(item=>!item.pending)
+        const memory=[...new Set(verified.map(item=>item.ddr))]
+        return {id:cpu,title:cpu,family:cpuInfo(cpu).brand,tag:verified[0]?.socket,meta:memory.length?memory.join(' / '):t('Plataforma a conferir','Platform needs verification'),choose:()=>set({cpu})}
       })
       break
     case 'board':
-      cards=sockets.map(item=>({id:item.id,title:item.name,tag:item.ddr,meta:item.socket+' · '+item.format+' · '+item.slots+' '+t('slots','slots'),source:item.source,choose:()=>set({boardId:item.id})}))
+      cards=sockets.map(item=>({id:item.id,title:item.pending?t('Placa-mãe fora do catálogo','Motherboard outside the catalog'):item.name,tag:item.ddr,meta:item.pending?t('Escolha o DDR informado na ficha da sua placa. Soquete e BIOS ficam a conferir.','Choose the DDR listed in your board specs. Socket and BIOS remain unverified.'):item.socket+' · '+item.format+' · '+item.slots+' '+t('slots','slots'),source:item.source,choose:()=>set({boardId:item.id})}))
       break
     case 'ram':
       cards=kitList.map(kit=>({id:kit.id,title:kit.modules+' × '+kit.perModule+' GB',tag:kit.ddr,meta:kit.capacity+' GB '+t('no total','total'),choose:()=>set({kitId:kit.id,ram:kit.capacity})}))
       break
     case 'gpu':
       cards=gpus.map(name=>({id:name,title:name,meta:t('Placa de vídeo dedicada','Dedicated graphics card'),
-        family:name.startsWith('Radeon')?'AMD':name.startsWith('Intel')?'Intel':'NVIDIA',
+        family:gpuInfo(name).brand,
         choose:()=>{if(build.gpu!==name)set({gpu:name as GPU,gpuLength:0,requiredWatts:0,gpu8pin:null})}}))
       break
     case 'drive':
@@ -141,7 +143,7 @@ export function BuildWizard({t,build,update,children,onExample}: {
 
   const advice = {
     cpu:t('O processador define as plataformas e os tipos de memória disponíveis.','The processor determines which platforms and memory types are available.'),
-    board:build.cpu?t('Mostrando placas para ','Showing boards for ')+build.cpu+'.':'',
+    board:sockets[0]?.pending?t('Nenhuma placa verificada para esta CPU. Você pode informar o DDR da sua placa para continuar.','No verified board for this CPU. Enter the DDR type from your board specs to continue.'):build.cpu?t('Mostrando placas para ','Showing boards for ')+build.cpu+'.':'',
     ram:board?t('Mostrando apenas kits ','Showing only ')+board.ddr+t(' para a placa selecionada.',' kits for the selected board.'):'',
     gpu:t('As dimensões e os conectores variam conforme o modelo. Você pode conferi-los nas etapas de fonte e gabinete.','Dimensions and connectors vary by model. You can check them in the power supply and case steps.'),
     drive:t('Escolha o tipo de disco onde vai instalar os jogos.','Choose the drive you will use to install the games.'),
