@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { ChevronDown, Cpu, HardDrive, Heart, Layers3, MemoryStick, Search, SlidersHorizontal } from 'lucide-react'
 import { CPUs, GPUs, type CPU, type Game, type GPU, type PC, type Target } from './data'
 import { type CatalogStatus, type Part } from './engine'
 import { frameRates, ramChoices, resolutions } from './session'
-import { PartPicker } from './part-picker'
-import { gpuInfo } from './hardware-catalog'
+import { FieldHelp, PartPicker } from './part-picker'
+import { cpuInfo, gpuInfo } from './hardware-catalog'
 
 export type Translate = (pt: string, en: string) => string
 export const qualities = (t:Translate) => [t('Baixo','Low'),t('Médio','Medium'),t('Alto','High'),'Ultra']
@@ -22,28 +22,55 @@ export function statusLabels(t:Translate):Record<CatalogStatus,string> {
   }
 }
 
-export function Select({label,children,value,onChange,icon,disabled}: {label:string;children:ReactNode;value:string|number;onChange:(value:string)=>void;icon?:ReactNode;disabled?:boolean}) {
-  return <label className="field"><span>{icon}{label}</span><div><select value={value} disabled={disabled} onChange={event=>onChange(event.target.value)}>{children}</select><ChevronDown size={15}/></div></label>
+export function Select({label,children,value,onChange,icon,disabled,id:fieldId,help,error}: {
+  label:string;children:ReactNode;value:string|number;onChange:(value:string)=>void;icon?:ReactNode;disabled?:boolean;
+  id?:string;help?:ReactNode;error?:string
+}) {
+  const generatedId=useId()
+  const id=fieldId ?? generatedId
+  return <div className="field"><div className="field-caption"><label htmlFor={id}>{icon}{label}</label>{help}</div>
+    <div><select id={id} value={value} disabled={disabled} aria-invalid={error?true:undefined} aria-describedby={error} onChange={event=>onChange(event.target.value)}>{children}</select><ChevronDown size={15}/></div>
+  </div>
 }
 
 const cpuOptions = Object.keys(CPUs).sort()
 const gpuOptions = Object.keys(GPUs).sort()
 
-export function PartsFields({t,pc,onChange}: {t:Translate;pc:PC;onChange:(pc:PC)=>void}) {
-  return <div className="parts-fields">
-    <PartPicker t={t} icon={<Cpu size={15}/>} label={t('Processador','Processor')} options={cpuOptions}
+export const missingParts = (pc:PC) => (['cpu','gpu','ram'] as const).filter(part=>!pc[part])
+
+export function PartsFields({t,pc,onChange,testForm=false,showErrors=false}: {
+  t:Translate;pc:PC;onChange:(pc:PC)=>void;testForm?:boolean;showErrors?:boolean
+}) {
+  const field = (part:Part) => ({id:testForm?'test-'+part:undefined,error:showErrors&&!pc[part]&&part!=='drive'?'test-parts-error':undefined})
+  const taskManager = t('No Windows, pressione Ctrl + Shift + Esc. Na aba Desempenho, ', 'On Windows, press Ctrl + Shift + Esc. In the Performance tab, ')
+  const ramLabel = t('Memória RAM','RAM')
+  const driveLabel = t('Disco','Drive')
+  return <div className={'parts-fields'+(testForm?' test-parts':'')}>
+    <PartPicker {...field('cpu')} t={t} icon={<Cpu size={15}/>} label={t('Processador','Processor')} options={cpuOptions}
+      badge={option=>cpuInfo(option).kind==='mobile'?t('Notebook','Laptop'):''}
+      help={testForm?taskManager+t('selecione CPU e copie o modelo exibido no topo.','select CPU and check the model shown at the top.'):undefined}
       placeholder={t('Ex.: Ryzen 5 5500','E.g. Ryzen 5 5500')} value={pc.cpu} onChange={cpu=>onChange({...pc,cpu:cpu as CPU|''})}/>
-    <PartPicker t={t} icon={<Layers3 size={15}/>} label={t('Placa de vídeo','Graphics card')} options={gpuOptions} keywords={option=>gpuInfo(option).brand}
+    <PartPicker {...field('gpu')} t={t} icon={<Layers3 size={15}/>} label={t('Placa de vídeo','Graphics card')} options={gpuOptions}
+      keywords={option=>gpuInfo(option).brand+' '+kind(option)}
+      badge={kind}
+      help={testForm?taskManager+t('selecione GPU e confira o modelo. Se houver duas GPUs, procure a dedicada (GeForce, Radeon ou Arc) usada no jogo.','select GPU and check the model. If there are two GPUs, look for the dedicated GeForce, Radeon or Arc used by the game.'):undefined}
       placeholder={t('Ex.: GTX 1660 Super','E.g. GTX 1660 Super')} value={pc.gpu} onChange={gpu=>onChange({...pc,gpu:gpu as GPU|''})}/>
     <div className="pair">
-      <Select icon={<MemoryStick size={15}/>} label={t('Memória RAM','RAM')} value={pc.ram} onChange={ram=>onChange({...pc,ram:Number(ram)})}>
+      <Select {...field('ram')} icon={<MemoryStick size={15}/>} label={ramLabel} value={pc.ram} onChange={ram=>onChange({...pc,ram:Number(ram)})}
+        help={testForm&&<FieldHelp t={t} label={ramLabel} text={taskManager+t('selecione Memória e confira o total instalado em GB.','select Memory and check the total installed in GB.')}/>}>
         <option value={0}>{t('Selecione','Select')}</option>{ramChoices.map(ram=><option key={ram} value={ram}>{ram} GB</option>)}
       </Select>
-      <Select icon={<HardDrive size={15}/>} label={t('Disco','Drive')} value={pc.drive} onChange={drive=>onChange({...pc,drive:drive as PC['drive']})}>
+      <Select {...field('drive')} icon={<HardDrive size={15}/>} label={driveLabel} value={pc.drive} onChange={drive=>onChange({...pc,drive:drive as PC['drive']})}
+        help={testForm&&<FieldHelp t={t} label={driveLabel} text={taskManager+t('selecione o disco onde o jogo vai ser instalado e veja se aparece SSD ou HDD.','select the drive where the game will be installed and look for SSD or HDD.')}/>}>
         <option value="">{t('Opcional','Optional')}</option><option value="ssd">SSD</option><option value="hdd">HDD</option>
       </Select>
     </div>
   </div>
+
+  function kind(option:string) {
+    const kind = gpuInfo(option).kind
+    return kind==='mobile'?t('Notebook','Laptop'):kind==='integrated'?t('Vídeo integrado','Integrated graphics'):''
+  }
 }
 
 
@@ -57,7 +84,7 @@ export function TargetFields({t,target,onChange}: {t:Translate;target:Target;onC
 
 export function TargetOptions({t,target,onChange}: {t:Translate;target:Target;onChange:(target:Target)=>void}) {
   return <details className="quick-details target-options">
-    <summary><SlidersHorizontal size={16}/><span>{t('Personalizar como quero jogar','Customize how I want to play')}</span><small>{targetLabel(t,target)}</small><ChevronDown size={16}/></summary>
+    <summary><SlidersHorizontal size={16}/><span>{t('Alterar qualidade e FPS','Change quality and FPS')}</span><small>{targetLabel(t,target)}</small><ChevronDown size={16}/></summary>
     <div className="target-options-body"><TargetFields t={t} target={target} onChange={onChange}/>
       <p className="subtle">{t('FPS são os quadros por segundo. Um número maior deixa o movimento mais fluido e pode exigir mais do PC.','FPS means frames per second. A higher number makes motion smoother and can be more demanding.')}</p>
     </div>

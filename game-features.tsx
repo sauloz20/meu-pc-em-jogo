@@ -22,7 +22,7 @@ export function PlayAdvice({t,game,pc,target,apply,compare}: {
 
   return <div className="play-advice">
     <details className="quick-details">
-      <summary><SlidersHorizontal size={16}/><strong>{t('Melhor configuração sem gastar','Better settings without spending')}</strong></summary>
+      <summary><SlidersHorizontal size={16}/><strong>{t('Ver ajustes para meu PC','See settings for my PC')}</strong></summary>
       <div className="target-options-body">
         {result.verdict==='aligned'&&<p className="subtle">{t('O PC já atende a um perfil oficial para esta meta.','Your PC already meets an official profile for this target.')}</p>}
         {choices.map(profile=><button className="secondary" key={targetLabel(t,profile)} onClick={()=>apply({resolution:profile.resolution,quality:profile.quality,fps:profile.fps})}>

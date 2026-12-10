@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Activity, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUpRight, Bookmark, Check, ChevronDown, CircleHelp, Cpu, Gamepad2, Globe2, Layers3, Link2, ListFilter, Plus, Search, Trash2 } from 'lucide-react'
+import { Activity, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUpRight, Bookmark, Check, ChevronDown, CircleHelp, Cpu, Gamepad2, Globe2, Layers3, Link2, ListFilter, Play, Search, Trash2 } from 'lucide-react'
 import { motion, MotionConfig } from 'motion/react'
 import { emptyPC, examplePC, games, type Game, type PC, type Target } from './data'
 import { analyze, assess, catalogStatus, completePC, type CatalogStatus, type Part, type Status } from './engine'
-import { cleanBuild, createShareLink, defaultGame, getRoute, read, restorePC, save, steamRanking, type Screen } from './session'
-import { CatalogControls, Favorite, GameCover, PartsFields, Select, TargetOptions, memoryLabel, partLabels, statusLabels, storageLabel, targetLabel, type CatalogFilter, type Translate } from './ui'
-import { HardwareHelp } from './part-picker'
+import { cleanBuild, createShareLink, defaultGame, defaultTarget, getRoute, read, restorePC, save, steamRanking, type Screen } from './session'
+import { CatalogControls, Favorite, GameCover, PartsFields, Select, TargetOptions, memoryLabel, missingParts, partLabels, statusLabels, storageLabel, targetLabel, type CatalogFilter, type Translate } from './ui'
+import { PartPicker } from './part-picker'
 import { BuildPlanner } from './advanced-builder'
 import { BuildWizard } from './build-wizard'
 import { Benchmarks, PlayAdvice } from './game-features'
@@ -19,14 +19,15 @@ const launcherCover = 'https://shared.akamai.steamstatic.com/store_item_assets/s
 const order: CatalogStatus[] = ['aligned','recommended','minimum','unknown','below','incomplete']
 const checkKey = (game:Game, pc:PC, target:Target) => JSON.stringify([game.id,pc.cpu,pc.gpu,pc.ram,pc.drive,target.resolution,target.quality,target.fps])
 const byId = (id:string) => games.find(game=>game.id===id) ?? defaultGame
+const gameNames = games.map(game=>game.name)
 const viewportScroll = () => window.scrollTo({top:0,behavior:'auto'})
 const matches = (name:string, query:string) => name.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').includes(query.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,''))
 
 function PageTitle({t,screen}: {t:Translate;screen:'test'|'build'}) {
   const test = screen==='test'
   return <div className="screen-intro"><p className="kicker">{test?<Activity size={16}/>:<Cpu size={16}/>} {test?t('TESTAR MEU PC','CHECK MY PC'):t('MONTAR UM PC','PC BUILDER')}</p>
-    <h1>{test?t('Seu PC roda esse jogo?','Can your PC run this game?'):t('Monte antes de comprar.','Build before you buy.')}</h1>
-    <p>{test?t('Escolha um jogo e compare seu PC com a meta que você quer alcançar.','Choose a game and check your PC against the way you want to play.'):t('Escolha as peças e explore os jogos que a sua configuração pode rodar.','Choose your parts and explore what your build can run.')}</p>
+    <h1>{test?t('Seu PC roda esse jogo?','Can your PC run this game?'):t('Monte um PC para os seus jogos','Build a PC for your games')}</h1>
+    <p>{test?t('Escolha um jogo, informe as peças e confira como seu PC deve rodá-lo.','Choose a game, enter your parts, and see how your PC should run it.'):t('Escolha uma peça por vez. Na revisão, teste a montagem em um jogo.','Choose one part at a time. On the review screen, check the build against a game.')}</p>
   </div>
 }
 
@@ -75,14 +76,17 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
   const requested = targetLabel(t,target)
   const titles: Record<CatalogStatus,string> = {
     incomplete:t('Informe as peças do seu PC para começar','Add your PC parts to get started'),
-    aligned:t('Seu PC atende ao perfil oficial da meta','Your PC meets the official target profile'),
-    recommended:t('Seu PC atende aos requisitos recomendados','Your PC meets the recommended requirements'),
-    minimum:t('Seu PC atende aos requisitos mínimos','Your PC meets the minimum requirements'),
-    below:t('Seu PC fica abaixo dos requisitos mínimos','Your PC falls below the minimum requirements'),
-    unknown:t('Ainda faltam dados para avaliar seu PC','There is not enough data to check your PC'),
+    aligned:t('Seu PC deve rodar na meta escolhida','Your PC should meet the selected target'),
+    recommended:t('Seu PC atende ao recomendado','Your PC meets the recommended specs'),
+    minimum:t('Seu PC atende ao mínimo','Your PC meets the minimum specs'),
+    below:t('Seu PC fica abaixo do mínimo','Your PC falls below the minimum specs'),
+    unknown:t('Ainda faltam dados para concluir','More data is needed for a result'),
   }
   const part = partLabels(t)
   const needed = (['gpu','cpu','ram','drive'] as const).filter(item=>result.checks[item]==='fail')
+  const uncertain = (['cpu','gpu','ram','drive'] as const).filter(item=>result.checks[item]==='unknown')
+  const gaps = needed.map(item=>part[item]).join(' · ')
+  const alternative = result.alternative && result.verdict!=='aligned' ? targetLabel(t,result.alternative) : ''
   const candidates:Record<Part,string> = {
     cpu:result.requirements.cpuText ?? result.requirements.cpu.join(' / '),
     gpu:result.requirements.gpuText ?? result.requirements.gpu.join(' / '),
@@ -91,15 +95,20 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
   }
   const installed:Record<Part,string> = {cpu:pc.cpu,gpu:pc.gpu,ram:memoryLabel(pc.ram),drive:pc.drive.toUpperCase()}
   const targetMessage = !complete ? t('Escolha processador, placa de vídeo e memória RAM para ver o resultado.','Select a processor, graphics card, and RAM to see your result.') :
-    result.verdict==='minimumGap' ? t('Veja abaixo o que precisa mudar para atender ao mínimo.','See what needs to change to meet the minimum requirements.') :
+    result.verdict==='minimumGap' ? t('Abaixo do requisito mínimo — ','Below the minimum requirement — ')+gaps+'.' :
     result.verdict==='aligned' && result.profile ? (
       result.exact ? t('A configuração atende à referência oficial para ', 'This setup meets the official reference for ')+requested+'.' :
       t('O seu PC atende a um perfil oficial mais exigente: ','Your setup meets a more demanding official profile: ')+targetLabel(t,result.profile)+'.'
     ) :
-    result.verdict==='targetGap' ? t('Algumas peças ficam abaixo do perfil oficial para ','Some parts fall below the official profile for ')+requested+'.' :
+    result.verdict==='targetGap' ? t('Abaixo do perfil oficial para ','Below the official profile for ')+requested+' — '+gaps+'.' :
     t('Ainda não dá para confirmar o desempenho em ','Performance is still unconfirmed at ')+requested+'.'
+  const missingData = uncertain.map(item=>item==='drive'&&!pc.drive?t('tipo de disco onde o jogo será instalado','type of drive where the game will be installed'):part[item])
+  const evidence = uncertain.length ? t('Faltam dados para verificar: ','Could not verify: ')+missingData.join(' · ')+'.' :
+    !result.profile && result.verdict==='unknown' ? t('O jogo não tem um perfil oficial cadastrado para essa meta.','There is no official profile in the catalog for this target.') : ''
   const actionable = result.verdict==='minimumGap' || result.verdict==='targetGap'
   const tone = actionable?'minimumGap':['aligned','recommended','minimum'].includes(fit)?'aligned':fit
+  const title = result.verdict==='targetGap'?t('Seu PC fica abaixo da meta escolhida','Your PC falls short of the selected target'):
+    alternative?t('Seu PC atende a um perfil mais leve','Your PC meets a lighter profile'):titles[fit]
 
   return <section className="analysis-panel panel" id="pc-result" aria-labelledby="result-step" tabIndex={-1}>
     <div className="analysis-game"><GameCover game={game}/><div><span>{game.genre[t('pt','en')==='pt'?0:1]}{game.space!==null?' · '+storageLabel(game.space):''}</span><h2>{game.name}</h2></div><Favorite t={t} name={game.name} active={favorite} toggle={toggleFavorite}/></div>
@@ -110,17 +119,24 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
         <p>{complete?t('Clique em Ver resultado para analisar este jogo com as suas peças.','Select See result to check this game with your parts.'):targetMessage}</p>
       </div></div> : <motion.div key={resultRun} className={'verdict '+tone} initial={{opacity:.65,y:3}} animate={{opacity:1,y:0}} transition={{duration:.2}}>
         <span>{tone==='aligned'?<Check size={20}/>:<CircleHelp size={20}/>}</span>
-        <div><h4>{titles[fit]}</h4><p>{targetMessage}</p></div>
+        <div><h4>{title}</h4><p>{targetMessage}</p>
+          {alternative&&<p><strong>{t('Perfil mais leve que suas peças atendem','Lighter profile your parts meet')}: {alternative}</strong></p>}
+          {evidence&&<p>{evidence}</p>}
+          <p className="verdict-note">{t('Estimativa baseada nos requisitos do jogo. O FPS real pode variar.','Estimate based on game requirements. Actual FPS may vary.')}</p>
+        </div>
       </motion.div>}</div>
-      {resultRun!==null&&actionable&&needed.length>0&&<div className="upgrade-callout"><h3>{t('O que precisa mudar','What needs to change')}</h3>
-        <ul>{needed.map(item=><li key={item}><strong>{part[item]}</strong><span>{t('Seu PC: ','Your PC: ')}{installed[item]} · {result.verdict==='minimumGap'?t('O jogo pede: ','The game requires: '):t('Para esta meta: ','For this target: ')}{candidates[item]}</span></li>)}</ul></div>}
       <TargetOptions t={t} target={target} onChange={setTarget}/>
-      <details className="quick-details result-details" key={game.id}><summary><ListFilter size={16}/><span>{t('Ver detalhes dos requisitos','See requirement details')}</span><ChevronDown size={16}/></summary>
+      {resultRun!==null&&<div className="result-next">
+        <PlayAdvice t={t} game={game} pc={pc} target={target} apply={tryTarget} compare={openCompare}/>
+        <button className="secondary" onClick={()=>openCompare()}><ArrowLeftRight size={17}/>{t('Simular upgrade','Simulate upgrade')}</button>
+      </div>}
+      <details className="quick-details result-details" key={game.id}><summary><ListFilter size={16}/><span>{t('Ver detalhes técnicos','See technical details')}</span><ChevronDown size={16}/></summary>
+        {resultRun!==null&&actionable&&needed.length>0&&<div className="upgrade-callout"><h3>{t('O que precisa mudar','What needs to change')}</h3>
+          <ul>{needed.map(item=><li key={item}><strong>{part[item]}</strong><span>{t('Seu PC: ','Your PC: ')}{installed[item]} · {result.verdict==='minimumGap'?t('O jogo pede: ','The game requires: '):t('Para esta meta: ','For this target: ')}{candidates[item]}</span></li>)}</ul></div>}
         <RequirementsTable t={t} game={game} pc={pc}/>
       </details>
-      {resultRun!==null&&<PlayAdvice t={t} game={game} pc={pc} target={target} apply={tryTarget} compare={openCompare}/>}
       <Benchmarks key={game.id} t={t} game={game} pc={pc} target={target}/>
-      {resultRun!==null&&<div className="panel-actions"><button className="secondary" onClick={()=>openCompare()}><ArrowLeftRight size={17}/>{t('Simular troca de peças','Simulate replacing parts')}</button><ShareButton t={t} screen="test" game={game} target={target} pc={pc}/></div>}
+      {resultRun!==null&&<div className="panel-actions"><ShareButton t={t} screen="test" game={game} target={target} pc={pc}/></div>}
     </div>
   </section>
 }
@@ -135,7 +151,10 @@ export default function App() {
   const [testPC,setTestPC] = useState(()=>browserRoute.screen==='test'&&browserRoute.shared?browserRoute.shared:restorePC('check'))
   const [buildPC,setBuildPC] = useState(()=>browserRoute.sharedBuild ?? cleanBuild(read('mpj-pc-build',emptyBuild)))
   const [inspectionPC,setInspectionPC] = useState<PC|null>(null)
-  const [check,setCheck] = useState<{key:string;run:number}|null>(null)
+  const [exampleMode,setExampleMode] = useState(false)
+  const [showErrors,setShowErrors] = useState(false)
+  const [check,setCheck] = useState<{key:string;run:number}|null>(()=>browserRoute.screen==='test'&&browserRoute.shared&&completePC(browserRoute.shared)
+    ? {key:checkKey(browserRoute.game??defaultGame,browserRoute.shared,browserRoute.target),run:1}:null)
   const [comparePC,setComparePC] = useState<PC|null>(null)
   const [favorites,setFavorites] = useState<string[]>(()=>read('mpj-favorites',[]))
   const [savedBuilds,setSavedBuilds] = useState<SavedBuild[]>(()=>read('mpj-builds',[]))
@@ -160,12 +179,17 @@ export default function App() {
       const next = getRoute()
       setScreen(next.screen)
       setInspectionPC(null)
+      setExampleMode(false)
+      setShowErrors(false)
       setComparePC(null)
       setCheck(null)
       setTarget(next.target)
       if(next.game) setGame(next.game)
       if(next.shared) {
-        if(next.screen==='test') setTestPC(next.shared)
+        if(next.screen==='test') {
+          setTestPC(next.shared)
+          if(completePC(next.shared)) runCheck(next.game??defaultGame,next.shared,next.target)
+        }
         if(next.sharedBuild) {
           setBuildPC(next.sharedBuild)
           setWizardRevision(revision=>revision+1)
@@ -176,17 +200,22 @@ export default function App() {
     return ()=>window.removeEventListener('popstate',restoreRoute)
   },[])
 
-  function navigate(next:Screen, selected?:Game, candidate?:PC) {
+  function navigate(next:Screen, selected?:Game, candidate?:PC, example=false) {
     setScreen(next)
     if(selected) setGame(selected)
     setInspectionPC(next==='test' ? candidate ?? null : null)
+    setExampleMode(example)
+    setShowErrors(false)
     setComparePC(null)
-    if (next==='test' && candidate && completePC(candidate)) runCheck(selected ?? game,candidate,target)
+    const nextTarget = example ? defaultTarget : target
+    if(example) setTarget(nextTarget)
+    if (next==='test' && candidate && completePC(candidate)) runCheck(selected ?? game,candidate,nextTarget)
     else setCheck(null)
     const url = new URL(location.pathname,location.origin)
     url.hash = next==='test' ? selected?.id ?? game.id : next==='build'?'build':''
     if(url.href!==location.href) history.pushState(null,'',url)
     viewportScroll()
+    if(candidate&&next==='test') focusResult()
   }
   function goCatalog() {
     if(screen!=='home') navigate('home')
@@ -195,13 +224,38 @@ export default function App() {
   function runCheck(game:Game,pc:PC,target:Target) {
     setCheck(previous=>({key:checkKey(game,pc,target),run:(previous?.run ?? 0)+1}))
   }
-  function showResult() {
-    runCheck(game,activePC,target)
+  function focusResult() {
     requestAnimationFrame(()=>{
       const panel = document.getElementById('pc-result')
       panel?.focus({preventScroll:true})
       panel?.scrollIntoView({block:'start'})
     })
+  }
+  function showResult(event:React.FormEvent) {
+    event.preventDefault()
+    const firstMissing=missingParts(activePC)[0]
+    if(firstMissing) {
+      setShowErrors(true)
+      requestAnimationFrame(()=>document.getElementById('test-'+firstMissing)?.focus())
+      return
+    }
+    setShowErrors(false)
+    runCheck(game,activePC,target)
+    focusResult()
+  }
+  function chooseGame(name:string) {
+    const item=games.find(game=>game.name===name)
+    if(!item || item.id===game.id) return
+    setGame(item)
+    setComparePC(null)
+    const url=new URL(location.href)
+    url.hash=item.id
+    history.replaceState(null,'',url)
+    if(resultRun!==null) runCheck(item,activePC,target)
+  }
+  function changeTestTarget(next:Target) {
+    setTarget(next)
+    if(resultRun!==null) runCheck(game,activePC,next)
   }
   function updateTest(pc:PC) {setTestPC(pc);save('mpj-pc-check',pc)}
   function updateBuild(pc:Build) {setBuildPC(pc);save('mpj-pc-build',pc);setNotice('')}
@@ -249,9 +303,16 @@ export default function App() {
     <main className="wrap">
       {screen==='home'&&<>
         <section className="hero">
-          <div className="hero-copy"><h1>{t('Seu PC roda','What can')}<br/><em>{t('quais jogos?','your PC run?')}</em></h1>
-            <p>{t('Descubra o que roda no seu PC ou monte um novo com os jogos que você quer jogar em mente.','See what your PC can run or plan a new build around the games you want to play.')}</p>
-            <div className="actions"><button className="primary" onClick={()=>navigate('test')}><Activity size={18}/>{t('Testar meu PC','Check my PC')}<ArrowRight size={17}/></button><button className="secondary" onClick={()=>navigate('build')}><Plus size={19}/>{t('Montar um PC','Build a PC')}</button></div>
+          <div className="hero-copy"><h1>{t('Seu PC roda o jogo que ','Can your PC run the game ')}<em>{t('você quer jogar?','you want to play?')}</em></h1>
+            <div className="home-choices">
+              <button className="home-choice home-choice-primary" onClick={()=>navigate('test')}>
+                <span className="home-choice-icon"><Activity size={20}/></span><span><strong>{t('Testar meu PC','Check my PC')}</strong><small>{t('Já tenho um PC. Quero saber como ele roda um jogo.','I have a PC and want to see how it runs a game.')}</small></span><ArrowRight size={17}/>
+              </button>
+              <button className="home-choice" onClick={()=>navigate('build')}>
+                <span className="home-choice-icon"><Cpu size={20}/></span><span><strong>{t('Montar um PC','Build a PC')}</strong><small>{t('Quero escolher peças compatíveis e ver quais jogos a montagem roda.','I want to choose compatible parts and see what the build can run.')}</small></span><ArrowRight size={17}/>
+              </button>
+            </div>
+            <button className="text-button home-example" onClick={()=>navigate('test',defaultGame,examplePC,true)}><Play size={15}/>{t('Experimentar com um PC de exemplo','Try with an example PC')} <ArrowRight size={15}/></button>
           </div>
           <div className="spotlight" style={{backgroundImage:'linear-gradient(180deg,transparent 20%,#090c16d9 71%,#090c16), url('+launcherCover+')'}}>
             <div className="spotlight-body"><p className="kicker"><span className="dot"/>{t('DESTAQUE DA STEAM','STEAM SPOTLIGHT')}</p><h2>Counter-Strike 2</h2><button className="spotlight-link" onClick={()=>navigate('test',byId('counter-strike-2'))}>{t('Ver requisitos','Check requirements')} <ArrowUpRight size={17}/></button></div>
@@ -272,17 +333,20 @@ export default function App() {
       {screen==='test'&&<>
         <PageTitle t={t} screen="test"/>
         <div className="test-workspace">
-          <aside className="panel pc-panel">
-            <div className="panel-title"><span className="step-index">1</span><h2>{t('Escolher jogo','Choose a game')}</h2></div>
-            <Select label={t('Jogo','Game')} value={game.id} onChange={id=>{const item=byId(id);setGame(item);history.replaceState(null,'',location.pathname+'#'+id)}}>{games.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</Select>
+          <form className="panel pc-panel" onSubmit={showResult}>
+            <div className="panel-title"><span className="step-index">1</span><h2>{t('Escolha o jogo','Choose a game')}</h2></div>
+            <PartPicker t={t} id="test-game" label={t('Jogo','Game')} icon={<Gamepad2 size={15}/>} placeholder={t('Buscar jogo pelo nome','Search by game name')}
+              options={gameNames} value={game.name} onChange={chooseGame} gamePicker/>
             <div className="panel-divider"/>
-            <div className="panel-title"><span className="step-index">2</span><h2>{inspectionPC?t('Montagem em análise','Build under review'):t('Informe as peças','Enter your parts')}</h2><button className="text-button" onClick={()=>inspectionPC?setInspectionPC(null):updateTest(examplePC)}>{inspectionPC?t('Usar meu PC','Use my PC'):t('Testar com um exemplo','Try an example')}</button></div>
-            <PartsFields t={t} pc={activePC} onChange={inspectionPC?setInspectionPC:updateTest}/>
-            <HardwareHelp t={t}/>
-            <button className="primary see-result" disabled={!readyToTest} onClick={showResult}>{t('Ver resultado','See result')} <ArrowRight size={16}/></button>
-          </aside>
-          <ResultPanel t={t} game={game} pc={activePC} target={target} setTarget={setTarget} resultRun={resultRun}
-            tryTarget={next=>{setTarget(next);runCheck(game,activePC,next)}} favorite={favorites.includes(game.id)} toggleFavorite={()=>toggleFavorite(game.id)} openCompare={candidate=>{setComparePC({...candidate??activePC});requestAnimationFrame(()=>document.getElementById('comparison')?.scrollIntoView({block:'start'}))}} />
+            <div className="panel-title"><span className="step-index">2</span><h2>{t('Informe as peças','Enter your parts')}</h2></div>
+            {inspectionPC&&<p className="test-context"><strong>{exampleMode?t('PC de exemplo','Example PC'):t('Sua montagem','Your build')}</strong> <button type="button" className="text-button" onClick={()=>{setInspectionPC(null);setExampleMode(false);setCheck(null);setShowErrors(false)}}>{t('Usar meu PC','Use my PC')}</button></p>}
+            {showErrors&&!readyToTest&&<p className="test-error" id="test-parts-error" role="alert">{t('Selecione as peças que faltam: ','Select the missing parts: ')}{missingParts(activePC).map(part=>partLabels(t)[part]).join(' · ')}.</p>}
+            <PartsFields t={t} pc={activePC} onChange={inspectionPC?setInspectionPC:updateTest} testForm showErrors={showErrors}/>
+            <button className="primary see-result" type="submit">{t('Ver resultado','See result')} <ArrowRight size={16}/></button>
+            {!inspectionPC&&<button type="button" className="text-button test-example" onClick={()=>navigate('test',game,examplePC,true)}><Play size={14}/>{t('Testar com um exemplo','Try an example')}</button>}
+          </form>
+          <ResultPanel t={t} game={game} pc={activePC} target={target} setTarget={changeTestTarget} resultRun={resultRun}
+            tryTarget={next=>{changeTestTarget(next);focusResult()}} favorite={favorites.includes(game.id)} toggleFavorite={()=>toggleFavorite(game.id)} openCompare={candidate=>{setComparePC({...candidate??activePC});requestAnimationFrame(()=>document.getElementById('comparison')?.scrollIntoView({block:'start'}))}} />
         </div>
         {resultRun!==null&&comparePC&&<section className="panel compare-section" id="comparison"><div className="section-head"><h2>{t('Compare antes de trocar','Compare before upgrading')}</h2><button className="text-button" onClick={()=>setComparePC(null)}>{t('Fechar','Close')}</button></div>
           <div className="comparison-layout"><div><h3>{t('Peças da nova configuração','Parts in the new setup')}</h3><PartsFields t={t} pc={comparePC} onChange={setComparePC}/></div>
@@ -296,6 +360,10 @@ export default function App() {
           <ul>{savedBuilds.map(item=><li key={item.id}><button className="saved-name" onClick={()=>loadBuild(cleanBuild(item.pc))}>{item.name}</button><button className="icon-button" aria-label={t('Excluir ','Delete ')+item.name} onClick={()=>removeBuild(item.id)}><Trash2 size={15}/></button></li>)}</ul>
         </details>}
         <BuildWizard key={wizardRevision} t={t} build={buildPC} update={updateBuild} onExample={()=>loadBuild(exampleBuild)}>
+          {readyToBuild&&<div className="panel build-test-cta">
+            <div><h3>{t('Veja como a montagem roda um jogo','See how this build runs a game')}</h3><p>{t('As peças já estarão preenchidas no teste.','Your parts will already be filled in.')}</p></div>
+            <button className="primary" type="button" onClick={()=>navigate('test',game,buildPC)}><Gamepad2 size={17}/>{t('Testar esta montagem em um jogo','Check this build against a game')}<ArrowRight size={16}/></button>
+          </div>}
           <section className="panel wizard-save">
             <form className="save-form" onSubmit={saveBuild}><label className="plain-field">{t('Nome da montagem','Build name')}<input value={buildName} maxLength={50} onChange={event=>setBuildName(event.target.value)} placeholder={t('Ex.: PC 1080p','E.g. 1080p PC')}/></label><button className="primary" type="submit"><Bookmark size={16}/>{t('Salvar montagem','Save build')}</button></form>
             {notice&&<p className="subtle notice" role="status">{notice}</p>}

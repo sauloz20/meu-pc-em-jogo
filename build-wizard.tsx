@@ -90,6 +90,8 @@ export function BuildWizard({t,build,update,children,onExample}: {
   const set = (fields:Partial<Build>)=>update(updatePlatform(build,fields))
   const setAccessory=(fields:Partial<Accessories>)=>set({accessories:{...accessories,...fields}})
   const sockets = compatibleBoards(build.cpu)
+  const socketTypes = [...new Set(sockets.filter(item=>!item.pending).map(item=>item.socket))]
+  const memoryTypes = [...new Set(sockets.filter(item=>!item.pending).map(item=>item.ddr))]
   const kitList = availableKits(build.cpu,build.boardId)
   const essentialsComplete=componentNames.slice(0,core).filter(Boolean).length
   const validations = [
@@ -143,7 +145,8 @@ export function BuildWizard({t,build,update,children,onExample}: {
 
   const advice = {
     cpu:t('O processador define as plataformas e os tipos de memória disponíveis.','The processor determines which platforms and memory types are available.'),
-    board:sockets[0]?.pending?t('Nenhuma placa verificada para esta CPU. Você pode informar o DDR da sua placa para continuar.','No verified board for this CPU. Enter the DDR type from your board specs to continue.'):build.cpu?t('Mostrando placas para ','Showing boards for ')+build.cpu+'.':'',
+    board:sockets[0]?.pending?t('Nenhuma placa verificada para esta CPU. Você pode informar o DDR da sua placa para continuar.','No verified board for this CPU. Enter the DDR type from your board specs to continue.'):
+      t('Mostrando placas-mãe ','Showing motherboards with ')+socketTypes.join(' / ')+t(' com memória ',' sockets and ')+memoryTypes.join(' / ')+'.',
     ram:board?t('Mostrando apenas kits ','Showing only ')+board.ddr+t(' para a placa selecionada.',' kits for the selected board.'):'',
     gpu:t('As dimensões e os conectores variam conforme o modelo. Você pode conferi-los nas etapas de fonte e gabinete.','Dimensions and connectors vary by model. You can check them in the power supply and case steps.'),
     drive:t('Escolha o tipo de disco onde vai instalar os jogos.','Choose the drive you will use to install the games.'),
@@ -156,6 +159,10 @@ export function BuildWizard({t,build,update,children,onExample}: {
   }[step.id]
 
   return <div className="build-wizard" id="build-editor">
+    <div className="wizard-progress-top">
+      <p>{t('Etapa ','Step ')}<strong>{index+1}/{steps.length}</strong></p>
+      {essentialsComplete===core&&index<review&&<button type="button" className="text-button" onClick={()=>move(review)}>{t('Ir para a revisão','Go to review')}<ArrowRight size={15}/></button>}
+    </div>
     <ol className="wizard-steps" aria-label={t('Etapas da montagem','Build steps')}>
       {steps.map((entry,n)=>{const StepIcon=entry.icon;return <li key={entry.id}>
         <button type="button" ref={n===index?activeStep:undefined} disabled={n>limit} aria-current={n===index?'step':undefined} onClick={()=>move(n)}>
@@ -168,6 +175,10 @@ export function BuildWizard({t,build,update,children,onExample}: {
           <span className="wizard-title-icon"><Icon size={22}/></span>
           <div><h2 id={sectionTitle} ref={heading} tabIndex={-1}>{labels(step,t)}</h2><p>{advice}</p></div>
         </header>
+        <details className="quick-details wizard-mobile-summary">
+          <summary><ListChecks size={16}/><span>{t('Minhas peças','My parts')} · {essentialsComplete}/{core}</span></summary>
+          <ul>{componentNames.slice(0,core).map((name,position)=><li key={steps[position].id}><span>{labels(steps[position],t)}</span><strong>{name||t('A selecionar','Not selected')}</strong></li>)}</ul>
+        </details>
         {index<core&&<ComponentCatalog key={step.id} t={t} cards={cards} selected={selected} step={step}/>}
         {step.id==='board'&&board&&<p className="subtle wizard-notice">{t('Antes de comprar, confira a versão de BIOS exigida pelo processador.','Before buying, check the BIOS version required by the processor.')}</p>}
         {step.id==='cooler'&&<div className="panel wizard-fields"><ModelField label={t('Modelo do cooler','Cooler model')} example={t('Ex.: cooler que acompanha o processador','E.g. cooler included with processor')} value={accessories.cooler} onChange={cooler=>setAccessory({cooler})}/></div>}
