@@ -1,19 +1,26 @@
-import { CPUs, GPUs, ratedGPUs, type CPU, type Game, type PC, type Requirements, type Target } from './data.ts'
+import type { CPU, Game, PC, Requirements, Target } from './data.ts'
 
 export type Status = 'pass' | 'fail' | 'unknown'
 export type Part = 'cpu' | 'gpu' | 'ram' | 'drive'
 export type Verdict = 'incomplete' | 'minimumGap' | 'aligned' | 'targetGap' | 'unknown'
 export type CatalogStatus = 'incomplete' | 'aligned' | 'recommended' | 'minimum' | 'below' | 'unknown'
-const unsupportedForza = new Set(['GTX 770 2 GB','Radeon R9 280','Radeon HD 7790 2 GB','Radeon R7 370 2 GB','Radeon R9 290','GTX 950','GTX 960 2 GB','GTX 970','GTX 1050 Ti','GTX 1060 3 GB','GTX 1060 6 GB','GTX 1070','Radeon RX 470','Radeon RX 480','Radeon RX 570','Radeon RX 580','Radeon RX 580 4 GB'])
+// Models identified as older than the supported architectures in Forza Support's PC spec sheet.
+const unsupportedForza = new Set(['GTX 770 2 GB','Radeon R9 280','Radeon HD 7790 2 GB','Radeon R7 370 2 GB','Radeon R9 290',
+  'GTX 950','GTX 960','GTX 960 2 GB','GTX 960 4 GB','GTX 970','GTX 1050 Ti','GTX 1060','GTX 1060 3 GB','GTX 1060 6 GB',
+  'GTX 1070','GTX 1070 Ti','GTX 1080','GTX 1080 Ti','Radeon RX 470','Radeon RX 470 4 GB','Radeon RX 480','Radeon RX 480 4 GB',
+  'Radeon RX 570','Radeon RX 570 4 GB','Radeon RX 580','Radeon RX 580 4 GB','Radeon RX 580 8 GB','Radeon RX Vega 56'])
 
-function compare<T extends string>(selected: T | '', references: T[], catalog: Record<T, number | null>): Status {
-  if (!selected || !references.length) return 'unknown'
-  if (references.includes(selected)) return 'pass'
-  const value = catalog[selected]
-  const thresholds = references.map(name => catalog[name] ?? Infinity)
-  if (value == null) return 'unknown'
-  if (value >= Math.max(...thresholds)) return 'pass'
-  return value < Math.min(...thresholds) ? 'fail' : 'unknown'
+function matchModel(selected:string, references:string[]):Status {
+  return selected && references.includes(selected) ? 'pass' : 'unknown'
+}
+
+function checkDrive(game:Game, pc:PC, requirement:Requirements):Status {
+  if(requirement.driveSpec==='nvme' || requirement.driveSpec==='directstorage') {
+    return pc.drive==='hdd' ? 'fail' : 'unknown'
+  }
+  if(requirement.driveSpec==='hdd7200-or-ssd') return pc.drive==='ssd' ? 'pass' : 'unknown'
+  if(!requirement.ssd && !game.ssd) return 'pass'
+  return pc.drive==='ssd' ? 'pass' : pc.drive==='hdd' ? 'fail' : 'unknown'
 }
 
 // Base clock and core count from AMD's Ryzen 5 5500 specifications.
@@ -26,27 +33,31 @@ export function assess(game: Game, pc: PC, requirement: Requirements): Record<Pa
   const cpuBaseline = requirement.cpuBaseline
   const cpu = cpuSpec && cpuBaseline
     ? (cpuSpec.cores >= cpuBaseline.cores && cpuSpec.baseGHz >= cpuBaseline.baseGHz ? 'pass' : 'fail')
-    : compare(pc.cpu, requirement.cpu, CPUs)
-  let gpu = compare(pc.gpu, requirement.gpu, GPUs)
-  if (pc.gpu && (requirement.gpuRule==='any' || (requirement.gpuRule==='dx11-1gb' && ratedGPUs[pc.gpu]!=null))) gpu = 'pass'
+    : matchModel(pc.cpu, requirement.cpu)
+  let gpu = matchModel(pc.gpu, requirement.gpu)
+  if (pc.gpu && requirement.gpuRule==='any') gpu = 'pass'
   if (game.id === 'forza-horizon-6' && unsupportedForza.has(pc.gpu)) gpu = 'fail'
   return {
     cpu,
     gpu,
     ram: !pc.ram || requirement.ram == null ? 'unknown' : pc.ram >= requirement.ram ? 'pass' : 'fail',
-    drive: !(requirement.ssd || game.ssd) || pc.drive === 'ssd' ? 'pass' : pc.drive === 'hdd' ? 'fail' : 'unknown',
+    drive: checkDrive(game,pc,requirement),
   }
 }
 const allPass = (checks: Record<Part, Status>) => Object.values(checks).every(value => value === 'pass')
 const anyFail = (checks: Record<Part, Status>) => Object.values(checks).some(value => value === 'fail')
 export const completePC = (pc: PC) => Boolean(pc.cpu && pc.gpu && pc.ram)
+export const sameTarget = (a:Target,b:Target) => a.resolution===b.resolution && a.quality===b.quality && a.fps===b.fps
+
+export function lighterProfiles(game:Game,pc:PC,target:Target) {
+  return game.profiles.filter(profile=>
+    profile.resolution<=target.resolution && profile.quality<=target.quality && profile.fps<=target.fps &&
+    !sameTarget(profile,target) && allPass(assess(game,pc,profile.requirements)))
+    .sort((a,b)=>b.resolution-a.resolution||b.quality-a.quality||b.fps-a.fps)
+}
 
 export function analyze(game: Game, pc: PC, target: Target) {
-  const exact = game.profiles.find(profile =>
-    profile.resolution === target.resolution && profile.quality === target.quality && profile.fps === target.fps)
-  const higher = game.profiles.find(profile =>
-    profile.resolution >= target.resolution && profile.quality >= target.quality && profile.fps >= target.fps)
-  const profile = exact ?? higher
+  const profile = game.profiles.find(option=>sameTarget(option,target))
   const minimum = assess(game, pc, game.minimum)
   const minimumFailed = anyFail(minimum)
   const recommended = game.recommended ? assess(game, pc, game.recommended) : undefined
@@ -55,12 +66,8 @@ export function analyze(game: Game, pc: PC, target: Target) {
   const verdict: Verdict = !completePC(pc) ? 'incomplete' :
     minimumFailed ? 'minimumGap' :
     profile && allPass(checks) ? 'aligned' :
-    exact && anyFail(checks) ? 'targetGap' : 'unknown'
-  const alternative = game.profiles.find(option =>
-    option.resolution <= target.resolution && option.quality <= target.quality && option.fps <= target.fps &&
-    (option.resolution < target.resolution || option.quality < target.quality || option.fps < target.fps) &&
-    allPass(assess(game, pc, option.requirements)))
-  return { verdict, profile, exact, checks, minimum, recommended, requirements, alternative }
+    profile && anyFail(checks) ? 'targetGap' : 'unknown'
+  return { verdict, profile, checks, minimum, recommended, requirements, alternative:lighterProfiles(game,pc,target)[0] }
 }
 
 export function catalogStatus(game: Game, pc: PC, target: Target): CatalogStatus {

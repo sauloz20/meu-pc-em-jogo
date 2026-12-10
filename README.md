@@ -4,9 +4,9 @@
 
 - **Testar PC:** análise por jogo, requisitos mínimos e recomendados, configuração de meta e comparação de upgrades.
 - **Montar PC:** perfil independente, painel de resultados por jogo, filtros, montagens salvas e link compartilhável.
-- **Biblioteca:** interface em português e inglês, busca, favoritos e 15 jogos.
+- **Biblioteca:** interface em português e inglês, busca, favoritos e 24 jogos.
 
-Os dez primeiros jogos da lista consultada em 9 de dezembro de 2026 fazem parte do catálogo. GTA V Enhanced, Rust e os três jogos da primeira versão completam a biblioteca. O ranking exibido é uma captura dessa data. Consulte a [Steam](https://store.steampowered.com/charts/mostplayed) para a ordem ao vivo.
+Os dez primeiros jogos da lista consultada em 9 de dezembro de 2026 fazem parte do catálogo. O ranking exibido é uma captura dessa data. Consulte a [Steam](https://store.steampowered.com/charts/mostplayed) para a ordem ao vivo.
 
 ## Rodar localmente
 
@@ -22,9 +22,9 @@ npm run dev
 
 ## Dados e análise
 
-O simulador analisa requisitos oficiais de Windows publicados na Steam ou no suporte do estúdio. Usa faixas aproximadas para comparação entre modelos de CPU e GPU. Os perfis de Forza Horizon 6 e EA SPORTS FC 26 incluem metas oficiais. Para os demais jogos, o site apresenta a comparação com os requisitos publicados, sem estimar FPS. Hardware sem dados suficientes e requisitos indisponíveis recebem estado indeterminado.
+O simulador analisa requisitos oficiais de Windows publicados na Steam ou no suporte do estúdio. A comparação automática confere modelos listados, regras explícitas da fonte, quantidade de RAM e o tipo de disco. Quando a fonte não documenta um modelo ou a combinação exata de resolução, preset e FPS, o resultado fica sem confirmação. Os perfis publicados estão disponíveis em Forza Horizon 6, EA SPORTS FC 26, Cyberpunk 2077, Hogwarts Legacy e HELLDIVERS 2.
 
-A análise de armazenamento cobre espaço publicado e tipo de disco exigido. Os dados de navegação salvos ficam no navegador. Os links compartilhados contêm as peças e a meta selecionadas.
+O site mostra o espaço publicado e compara o tipo de disco. Espaço livre, rotação, NVMe e DirectStorage exigem conferência conforme a ficha. Os dados de navegação salvos ficam no navegador. Os links compartilhados contêm as peças e a meta selecionadas.
 
 As imagens são servidas pelo CDN da Steam. Marcas e imagens pertencem aos respectivos titulares.
 
@@ -32,7 +32,7 @@ As imagens são servidas pelo CDN da Steam. Marcas e imagens pertencem aos respe
 
 O montador guia a escolha por categoria. Depois das peças principais, é possível registrar novas informações sobre cooler, fonte, gabinete, ventoinhas e extras, ou avançar para a revisão. Placa-mãe e RAM são filtradas pelo catálogo inicial de plataformas. Limites publicados e listas de CPU devem ser conferidos na ficha do fabricante, incluindo a revisão da placa e a versão da BIOS. As verificações de gabinete e fonte comparam as declarações inseridas pelo usuário. O planejador usa orçamentos preenchidos pelo usuário e não busca preços de lojas.
 
-Para enviar um benchmark, faça uma análise no site e abra **Benchmarks da comunidade**. O formulário monta uma issue pública. Revise o conteúdo no GitHub e envie a issue. A lista do site consulta as issues deste repositório com a etiqueta `benchmark-reviewed`. Aplique a etiqueta depois de conferir os dados, o método e, quando houver, a evidência. Testes comunitários são medições daquele PC e cenário, não previsões para outras máquinas.
+Para enviar um benchmark, faça uma análise no site e abra **Benchmarks da comunidade**. O formulário prepara uma issue pública. Revise o conteúdo no GitHub e envie a issue. A lista carrega issues com a etiqueta `benchmark-reviewed` e com configuração, versão do jogo, FPS medido, descrição do teste e link HTTPS da evidência. Na revisão, confirme a cena, a duração, o ray tracing, o upscaling e a geração de quadros usados. Os resultados da comunidade ficam separados da comparação com requisitos oficiais.
 
 ## Catálogo de hardware
 

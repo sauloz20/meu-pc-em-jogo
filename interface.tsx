@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Activity, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUpRight, Bookmark, Check, ChevronDown, CircleHelp, Cpu, Gamepad2, Globe2, Layers3, Link2, ListFilter, Play, Search, Trash2 } from 'lucide-react'
 import { motion, MotionConfig } from 'motion/react'
 import { emptyPC, examplePC, games, type Game, type PC, type Target } from './data'
-import { analyze, assess, catalogStatus, completePC, type CatalogStatus, type Part, type Status } from './engine'
+import { analyze, assess, catalogStatus, completePC, sameTarget, type CatalogStatus, type Part, type Status } from './engine'
 import { cleanBuild, createShareLink, defaultGame, defaultTarget, getRoute, read, restorePC, save, steamRanking, type Screen } from './session'
 import { CatalogControls, Favorite, GameCover, PartsFields, Select, TargetOptions, memoryLabel, missingParts, partLabels, statusLabels, storageLabel, targetLabel, type CatalogFilter, type Translate } from './ui'
 import { PartPicker } from './part-picker'
@@ -15,6 +15,7 @@ import './style.css'
 type Language = 'pt'|'en'
 type SavedBuild = {id:string;name:string;pc:Build}
 const exampleBuild:Build={...emptyBuild,...examplePC,boardId:'a520m-a-pro',kitId:'DDR4-2x8'}
+const exampleCheckPC:PC={cpu:'Intel Core i5-8400',gpu:'GTX 1650',ram:16,drive:'ssd'}
 const launcherCover = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/9c8b8fd6ebb2c84a1c38541369e6c05db7f1fbe0/ss_9c8b8fd6ebb2c84a1c38541369e6c05db7f1fbe0.1920x1080.jpg?t=1793054556'
 const order: CatalogStatus[] = ['aligned','recommended','minimum','unknown','below','incomplete']
 const checkKey = (game:Game, pc:PC, target:Target) => JSON.stringify([game.id,pc.cpu,pc.gpu,pc.ram,pc.drive,target.resolution,target.quality,target.fps])
@@ -45,24 +46,38 @@ function ShareButton({t,screen,game,target,pc}: {t:Translate;screen:'test'|'buil
   </div>
 }
 
-function RequirementsTable({t,game,pc}: {t:Translate;game:Game;pc:PC}) {
-  const [level,setLevel] = useState<'minimum'|'recommended'>('minimum')
-  const requirement = (level==='recommended' ? game.recommended : undefined) ?? game.minimum
+function RequirementsTable({t,game,pc,target}: {t:Translate;game:Game;pc:PC;target:Target}) {
+  const profile = game.profiles.find(option=>sameTarget(option,target))
+  const [level,setLevel] = useState('minimum')
+  const requirement = (level==='recommended' ? game.recommended : level==='profile' ? profile?.requirements : undefined) ?? game.minimum
   const checks = assess(game,pc,requirement)
   const label = partLabels(t)
   const descriptions:Record<Part,string> = {
     cpu:requirement.cpuText ?? (requirement.cpu.join(' / ') || '—'),
     gpu:requirement.gpuText ?? (requirement.gpuRule==='any' ? t('Qualquer GPU','Any GPU') : requirement.gpu.join(' / ') || '—'),
     ram:memoryLabel(requirement.ram),
-    drive:storageLabel(requirement.space ?? game.space)+((game.ssd || requirement.ssd)?t(' · SSD obrigatório',' · SSD required'):game.ssdSuggested?t(' · SSD recomendado',' · SSD recommended'):''),
+    drive:storageLabel(requirement.space ?? game.space)+(
+      requirement.driveSpec==='nvme'?' · SSD NVMe':
+      requirement.driveSpec==='directstorage'?' · SSD (DirectStorage)':
+      requirement.driveSpec==='hdd7200-or-ssd'?' · HDD 7200 RPM / SSD':
+      (game.ssd || requirement.ssd)?t(' · SSD obrigatório',' · SSD required'):game.ssdSuggested?t(' · SSD recomendado',' · SSD recommended'):''),
   }
   const resultText:Record<Status,string>={pass:t('Atende','Meets'),fail:t('Abaixo','Below'),unknown:t('Sem confirmação','Unconfirmed')}
   return <div className="requirements">
-    <div className="requirements-head"><h3>{t('Requisitos oficiais','Official requirements')}</h3><div className="switch" role="group" aria-label={t('Nível dos requisitos','Requirement level')}><button aria-pressed={level==='minimum'} onClick={()=>setLevel('minimum')}>{t('Mínimo','Minimum')}</button>{game.recommended&&<button aria-pressed={level==='recommended'} onClick={()=>setLevel('recommended')}>{t('Recomendado','Recommended')}</button>}</div></div>
+    <div className="requirements-head"><h3>{t('Requisitos oficiais de Windows','Official Windows requirements')}</h3>
+      <div className="switch" role="group" aria-label={t('Nível dos requisitos','Requirement level')}>
+        <button aria-pressed={level==='minimum'} onClick={()=>setLevel('minimum')}>{t('Mínimo','Minimum')}</button>
+        {game.recommended&&<button aria-pressed={level==='recommended'} onClick={()=>setLevel('recommended')}>{t('Recomendado','Recommended')}</button>}
+        {profile&&<button aria-pressed={level==='profile'} onClick={()=>setLevel('profile')}>{t('Meta atual','Current target')}</button>}
+      </div></div>
     <div className="table-wrap"><table><thead><tr><th>{t('Peça','Part')}</th><th>{t('Referência do jogo','Game requirement')}</th><th>{t('Seu PC','Your PC')}</th></tr></thead><tbody>
-      {(['cpu','gpu','ram','drive'] as Part[]).map(part=><tr key={part}><th scope="row">{label[part]}</th><td>{descriptions[part]}</td><td className={checks[part]}>{part==='drive'&&!(game.ssd||requirement.ssd)?'—':resultText[checks[part]]}</td></tr>)}
+      {(['cpu','gpu','ram','drive'] as Part[]).map(part=><tr key={part}><th scope="row">{label[part]}</th><td>{descriptions[part]}</td><td className={checks[part]}>{part==='drive'&&!(game.ssd||requirement.ssd||requirement.driveSpec)?'-':resultText[checks[part]]}</td></tr>)}
     </tbody></table></div>
-    <a className="external" href={game.source} target="_blank" rel="noreferrer">{t('Consultar fonte oficial','View official source')} <ArrowUpRight size={15}/></a>
+    <p className="subtle">{t('Confira também o espaço livre, o Windows, os drivers e os demais requisitos da fonte.','Also check available space, Windows, drivers, and the other requirements in the source.')}</p>
+    <div className="panel-actions">
+      <a className="external" href={level==='profile'?game.source:game.requirementsSource ?? game.source} target="_blank" rel="noreferrer">{t('Consultar ficha oficial','View official specs')} <ArrowUpRight size={15}/></a>
+      <a className="external" href={game.store} target="_blank" rel="noreferrer">{t('Página na Steam','Steam page')} <ArrowUpRight size={15}/></a>
+    </div>
   </div>
 }
 
@@ -76,9 +91,9 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
   const requested = targetLabel(t,target)
   const titles: Record<CatalogStatus,string> = {
     incomplete:t('Informe as peças do seu PC para começar','Add your PC parts to get started'),
-    aligned:t('Seu PC deve rodar na meta escolhida','Your PC should meet the selected target'),
-    recommended:t('Seu PC atende ao recomendado','Your PC meets the recommended specs'),
-    minimum:t('Seu PC atende ao mínimo','Your PC meets the minimum specs'),
+    aligned:t('Suas peças correspondem ao perfil oficial','Your parts match the official profile'),
+    recommended:t('Suas peças correspondem ao recomendado','Your parts match the recommended specs'),
+    minimum:t('Suas peças correspondem ao mínimo','Your parts match the minimum specs'),
     below:t('Seu PC fica abaixo do mínimo','Your PC falls below the minimum specs'),
     unknown:t('Ainda faltam dados para concluir','More data is needed for a result'),
   }
@@ -91,23 +106,24 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
     cpu:result.requirements.cpuText ?? result.requirements.cpu.join(' / '),
     gpu:result.requirements.gpuText ?? result.requirements.gpu.join(' / '),
     ram:memoryLabel(result.requirements.ram),
-    drive:'SSD',
+    drive:result.requirements.driveSpec==='directstorage'?'SSD (DirectStorage)':result.requirements.driveSpec==='nvme'?'SSD NVMe':'SSD',
   }
   const installed:Record<Part,string> = {cpu:pc.cpu,gpu:pc.gpu,ram:memoryLabel(pc.ram),drive:pc.drive.toUpperCase()}
   const targetMessage = !complete ? t('Escolha processador, placa de vídeo e memória RAM para ver o resultado.','Select a processor, graphics card, and RAM to see your result.') :
     result.verdict==='minimumGap' ? t('Abaixo do requisito mínimo — ','Below the minimum requirement — ')+gaps+'.' :
-    result.verdict==='aligned' && result.profile ? (
-      result.exact ? t('A configuração atende à referência oficial para ', 'This setup meets the official reference for ')+requested+'.' :
-      t('O seu PC atende a um perfil oficial mais exigente: ','Your setup meets a more demanding official profile: ')+targetLabel(t,result.profile)+'.'
-    ) :
+    result.verdict==='aligned' ? t('Meta publicada pelo estúdio — ','Publisher’s target — ')+requested+'.' :
     result.verdict==='targetGap' ? t('Abaixo do perfil oficial para ','Below the official profile for ')+requested+' — '+gaps+'.' :
     t('Ainda não dá para confirmar o desempenho em ','Performance is still unconfirmed at ')+requested+'.'
-  const missingData = uncertain.map(item=>item==='drive'&&!pc.drive?t('tipo de disco onde o jogo será instalado','type of drive where the game will be installed'):part[item])
-  const evidence = uncertain.length ? t('Faltam dados para verificar: ','Could not verify: ')+missingData.join(' · ')+'.' :
-    !result.profile && result.verdict==='unknown' ? t('O jogo não tem um perfil oficial cadastrado para essa meta.','There is no official profile in the catalog for this target.') : ''
+  const missingData = uncertain.map(item=>item!=='drive'?part[item]:
+    result.requirements.driveSpec==='nvme'?'SSD NVMe':
+    result.requirements.driveSpec==='directstorage'?'SSD (DirectStorage)':
+    result.requirements.driveSpec==='hdd7200-or-ssd'&&pc.drive==='hdd'?t('rotação do HD','hard drive speed'):t('tipo de disco','drive type'))
+  const hasPublishedTarget = Boolean(result.profile)
+  const outsideProfile = !hasPublishedTarget && result.verdict==='unknown'
+  const evidence = uncertain.length ? t('Sem confirmação para: ','Could not verify: ')+missingData.join(' · ')+'.' : ''
   const actionable = result.verdict==='minimumGap' || result.verdict==='targetGap'
   const tone = actionable?'minimumGap':['aligned','recommended','minimum'].includes(fit)?'aligned':fit
-  const title = result.verdict==='targetGap'?t('Seu PC fica abaixo da meta escolhida','Your PC falls short of the selected target'):
+  const title = result.verdict==='targetGap'?t('Uma peça fica abaixo do requisito da meta','A component falls below the target requirements'):
     alternative?t('Seu PC atende a um perfil mais leve','Your PC meets a lighter profile'):titles[fit]
 
   return <section className="analysis-panel panel" id="pc-result" aria-labelledby="result-step" tabIndex={-1}>
@@ -121,8 +137,10 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
         <span>{tone==='aligned'?<Check size={20}/>:<CircleHelp size={20}/>}</span>
         <div><h4>{title}</h4><p>{targetMessage}</p>
           {alternative&&<p><strong>{t('Perfil mais leve que suas peças atendem','Lighter profile your parts meet')}: {alternative}</strong></p>}
+          {outsideProfile&&<p>{t('Não há perfil oficial cadastrado para essa combinação de resolução, qualidade e FPS.','There is no official profile in the catalog for this combination of resolution, quality and FPS.')}</p>}
           {evidence&&<p>{evidence}</p>}
-          <p className="verdict-note">{t('Estimativa baseada nos requisitos do jogo. O FPS real pode variar.','Estimate based on game requirements. Actual FPS may vary.')}</p>
+          {game.notes&&<p className="verdict-note">{game.notes[t('pt','en')==='pt'?0:1]}</p>}
+          <p className="verdict-note">{t('A comparação usa a ficha oficial. O FPS real depende das condições do teste.','The comparison uses official specs. Actual FPS depends on test conditions.')}</p>
         </div>
       </motion.div>}</div>
       <TargetOptions t={t} target={target} onChange={setTarget}/>
@@ -133,7 +151,7 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
       <details className="quick-details result-details" key={game.id}><summary><ListFilter size={16}/><span>{t('Ver detalhes técnicos','See technical details')}</span><ChevronDown size={16}/></summary>
         {resultRun!==null&&actionable&&needed.length>0&&<div className="upgrade-callout"><h3>{t('O que precisa mudar','What needs to change')}</h3>
           <ul>{needed.map(item=><li key={item}><strong>{part[item]}</strong><span>{t('Seu PC: ','Your PC: ')}{installed[item]} · {result.verdict==='minimumGap'?t('O jogo pede: ','The game requires: '):t('Para esta meta: ','For this target: ')}{candidates[item]}</span></li>)}</ul></div>}
-        <RequirementsTable t={t} game={game} pc={pc}/>
+        <RequirementsTable key={requested} t={t} game={game} pc={pc} target={target}/>
       </details>
       <Benchmarks key={game.id} t={t} game={game} pc={pc} target={target}/>
       {resultRun!==null&&<div className="panel-actions"><ShareButton t={t} screen="test" game={game} target={target} pc={pc}/></div>}
@@ -312,7 +330,7 @@ export default function App() {
                 <span className="home-choice-icon"><Cpu size={20}/></span><span><strong>{t('Montar um PC','Build a PC')}</strong><small>{t('Quero escolher peças compatíveis e ver quais jogos a montagem roda.','I want to choose compatible parts and see what the build can run.')}</small></span><ArrowRight size={17}/>
               </button>
             </div>
-            <button className="text-button home-example" onClick={()=>navigate('test',defaultGame,examplePC,true)}><Play size={15}/>{t('Experimentar com um PC de exemplo','Try with an example PC')} <ArrowRight size={15}/></button>
+            <button className="text-button home-example" onClick={()=>navigate('test',defaultGame,exampleCheckPC,true)}><Play size={15}/>{t('Experimentar com um PC de exemplo','Try with an example PC')} <ArrowRight size={15}/></button>
           </div>
           <div className="spotlight" style={{backgroundImage:'linear-gradient(180deg,transparent 20%,#090c16d9 71%,#090c16), url('+launcherCover+')'}}>
             <div className="spotlight-body"><p className="kicker"><span className="dot"/>{t('DESTAQUE DA STEAM','STEAM SPOTLIGHT')}</p><h2>Counter-Strike 2</h2><button className="spotlight-link" onClick={()=>navigate('test',byId('counter-strike-2'))}>{t('Ver requisitos','Check requirements')} <ArrowUpRight size={17}/></button></div>
@@ -343,7 +361,7 @@ export default function App() {
             {showErrors&&!readyToTest&&<p className="test-error" id="test-parts-error" role="alert">{t('Selecione as peças que faltam: ','Select the missing parts: ')}{missingParts(activePC).map(part=>partLabels(t)[part]).join(' · ')}.</p>}
             <PartsFields t={t} pc={activePC} onChange={inspectionPC?setInspectionPC:updateTest} testForm showErrors={showErrors}/>
             <button className="primary see-result" type="submit">{t('Ver resultado','See result')} <ArrowRight size={16}/></button>
-            {!inspectionPC&&<button type="button" className="text-button test-example" onClick={()=>navigate('test',game,examplePC,true)}><Play size={14}/>{t('Testar com um exemplo','Try an example')}</button>}
+            {!inspectionPC&&<button type="button" className="text-button test-example" onClick={()=>navigate('test',game,exampleCheckPC,true)}><Play size={14}/>{t('Testar com um exemplo','Try an example')}</button>}
           </form>
           <ResultPanel t={t} game={game} pc={activePC} target={target} setTarget={changeTestTarget} resultRun={resultRun}
             tryTarget={next=>{changeTestTarget(next);focusResult()}} favorite={favorites.includes(game.id)} toggleFavorite={()=>toggleFavorite(game.id)} openCompare={candidate=>{setComparePC({...candidate??activePC});requestAnimationFrame(()=>document.getElementById('comparison')?.scrollIntoView({block:'start'}))}} />
@@ -391,7 +409,7 @@ export default function App() {
           </section>
         </BuildWizard>
       </>}
-      <details className="method panel" id="method"><summary><CircleHelp size={18}/>{t('Como a análise funciona','How the analysis works')}<ArrowDown size={15}/></summary><p>{t('Comparamos CPU, GPU, RAM e tipo de disco com os requisitos de Windows publicados pelos estúdios. Usamos faixas aproximadas para peças equivalentes. Quando a fonte descreve resolução, qualidade e FPS, mostramos a meta oficial. O desempenho real varia com drivers e configurações gráficas.','We compare CPU, GPU, RAM and drive type with published Windows requirements. Similar parts are grouped into approximate tiers. When a source documents resolution, settings and FPS, we show the official target. Actual performance varies with drivers and graphics settings.')}</p><p>{t('O montador filtra placa-mãe e RAM por plataforma e confere gabinete e fonte com os dados informados. Antes de comprar, confira a versão da BIOS e a ficha do modelo exato.','The builder filters motherboards and RAM by platform and checks the case and PSU from the details you enter. Check the BIOS version and exact model specifications before buying.')}</p></details>
+      <details className="method panel" id="method"><summary><CircleHelp size={18}/>{t('Como a análise funciona','How the analysis works')}<ArrowDown size={15}/></summary><p>{t('Comparamos os modelos de CPU e GPU, a quantidade de RAM e o tipo de disco com as fichas oficiais de Windows. Se a ficha não documentar a meta exata de resolução, qualidade e FPS, ela aparece como sem confirmação. Benchmarks da comunidade são medições publicadas com as condições do teste.','We compare CPU and GPU models, the amount of RAM and drive type against official Windows specs. If the specs do not document the exact resolution, preset and frame rate target, it remains unconfirmed. Community benchmarks are published measurements with their test conditions.')}</p><p>{t('O montador filtra placa-mãe e RAM por plataforma e confere gabinete e fonte com os dados informados. Antes de comprar, confira a versão da BIOS e a ficha do modelo exato.','The builder filters motherboards and RAM by platform and checks the case and PSU from the details you enter. Check the BIOS version and exact model specifications before buying.')}</p></details>
     </main>
     <footer className="wrap footer"><div><Gamepad2 size={19}/><strong>Meu PC em Jogo</strong></div><p>{t('Configurações e favoritos salvos neste navegador.','Setups and favorites are saved in this browser.')}</p><a href="https://github.com/sauloz20/meu-pc-em-jogo" target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={14}/></a></footer>
   </MotionConfig>

@@ -9,32 +9,36 @@ const fc = game('ea-sports-fc-26')
 const low1080 = {resolution:1080,quality:0,fps:60}
 const high1080 = {resolution:1080,quality:2,fps:60}
 const high1440 = {resolution:1440,quality:2,fps:60}
+const forzaReference = {cpu:'Intel Core i5-8400',gpu:'GTX 1650',ram:16,drive:'ssd'}
+const fcReference = {cpu:'Intel Core i7-6700',gpu:'GTX 1660',ram:12,drive:''}
 assert.equal(analyze(forza,emptyPC,low1080).verdict,'incomplete')
-assert.equal(analyze(forza,examplePC,low1080).verdict,'aligned')
+assert.equal(analyze(forza,forzaReference,low1080).verdict,'aligned')
+assert.equal(analyze(forza,examplePC,low1080).verdict,'unknown')
 assert.equal(analyze(forza,examplePC,high1080).verdict,'unknown')
-assert.equal(analyze(forza,examplePC,high1080).alternative?.quality,0)
-assert.equal(analyze(forza,examplePC,high1440).verdict,'targetGap')
+assert.equal(analyze(forza,forzaReference,high1080).alternative?.quality,0)
+assert.equal(analyze(forza,examplePC,high1440).verdict,'unknown')
 assert.equal(analyze(forza,{...examplePC,cpu:'AMD Ryzen 5 5600X',gpu:'RTX 3060 Ti'},high1440).verdict,'aligned')
+assert.equal(analyze(forza,{...examplePC,cpu:'AMD Ryzen 5 5600X',gpu:'RTX 3060 Ti'},high1080).verdict,'unknown')
 assert.equal(analyze(forza,{...examplePC,gpu:'GTX 1070'},low1080).verdict,'minimumGap')
 assert.equal(analyze(forza,{...examplePC,drive:'hdd'},low1080).verdict,'minimumGap')
 assert.equal(analyze(forza,{...examplePC,gpu:'RTX 4060 (Laptop)'},low1080).verdict,'unknown')
 assert.equal(analyze(forza,{...examplePC,drive:''},low1080).checks.drive,'unknown')
-assert.equal(analyze(fc,examplePC,{...low1080,quality:1}).verdict,'aligned')
+assert.equal(analyze(fc,fcReference,{...low1080,quality:1}).verdict,'aligned')
 assert.equal(analyze(redDead,examplePC,low1080).verdict,'unknown')
-assert.equal(analyze(redDead,examplePC,low1080).recommended.gpu,'pass')
-assert.equal(games.length,15)
+assert.equal(analyze(redDead,examplePC,low1080).recommended.gpu,'unknown')
+assert.equal(games.length,24)
 assert.deepEqual(games.filter(game=>game.steamRank<=10).map(game=>game.steamRank),[1,2,3,4,5,6,7,8,9,10])
-assert.equal(catalogStatus(game('counter-strike-2'),examplePC,high1080),'minimum')
-assert.equal(catalogStatus(game('pubg-battlegrounds'),examplePC,high1080),'recommended')
+assert.equal(catalogStatus(game('counter-strike-2'),examplePC,high1080),'unknown')
+assert.equal(catalogStatus(game('pubg-battlegrounds'),{...examplePC,cpu:'AMD Ryzen 5 1600',gpu:'Radeon RX 580 4 GB'},high1080),'recommended')
 assert.equal(catalogStatus(game('deadlock'),examplePC,high1080),'unknown')
 assert.equal(catalogStatus(game('gta-v-enhanced'),{...examplePC,drive:'hdd'},high1080),'below')
-assert.equal(catalogStatus(game('rust'),{...examplePC,cpu:'AMD Ryzen 7 3700X',gpu:'RTX 3060 12 GB',drive:'hdd'},high1080),'minimum')
+assert.equal(catalogStatus(game('rust'),{...examplePC,cpu:'AMD Ryzen 7 3700X',gpu:'RTX 3060 12 GB',drive:'hdd'},high1080),'unknown')
 assert.equal(catalogStatus(game('slay-the-spire-2'),{...examplePC,ram:2},high1080),'below')
 const dota = game('dota-2')
-assert.equal(catalogStatus(dota,examplePC,high1080),'minimum')
+assert.equal(catalogStatus(dota,examplePC,high1080),'unknown')
 assert.equal(analyze(dota,examplePC,high1080).verdict,'unknown')
 assert.equal(analyze(dota,{...examplePC,cpu:'AMD Ryzen 7 7840HS (Laptop)'},high1080).minimum.cpu,'unknown')
-console.log('24 catalog and analysis checks passed.')
+console.log('Catalog and conservative analysis checks passed.')
 import { availableKits, buildReady, checkBuild, compatibleBoards, emptyBuild, updatePlatform } from './platform.ts'
 import { optionsForGame, quoteTotal, suggestBuilds } from './plans.ts'
 
@@ -60,8 +64,13 @@ const proposals = suggestBuilds([forza,fc],high1440,'DDR4')
 assert(proposals.length)
 assert(buildReady(proposals[0].build))
 assert(proposals.every(item=>item.ddr==='DDR4'))
-const upgrades = optionsForGame(forza,{...examplePC,cpu:'AMD Ryzen 5 5600X'},high1440,games)
-assert(upgrades.some(item=>item.part==='gpu'&&item.meetsTarget))
+const upgrades = optionsForGame(forza,{...examplePC,cpu:'AMD Ryzen 5 5600X',gpu:'GTX 1070'},high1440,games)
+assert(upgrades.some(item=>item.part==='gpu'&&item.partLabel==='GTX 1650'))
+assert.deepEqual(optionsForGame(forza,examplePC,high1440,games),[])
+const highHogwarts = {...examplePC,cpu:'AMD Ryzen 5 3600',gpu:'Intel Arc A770',drive:'hdd'}
+assert.equal(analyze(game('hogwarts-legacy'),highHogwarts,high1080).verdict,'targetGap')
+const storageUpgrade = optionsForGame(game('hogwarts-legacy'),highHogwarts,high1080,games)
+assert(storageUpgrade.some(item=>item.part==='drive'&&item.meetsTarget))
 console.log('Compatibility, quotes, game plans, and candidate upgrades passed.')
 
 import { cpuInfo, gpuInfo, nameMatches } from './hardware-catalog.ts'
@@ -80,3 +89,30 @@ assert(availableKits(catalogOnly,'manual-DDR4').every(kit=>kit.ddr==='DDR4'))
 assert.equal(checkBuild({...emptyBuild,cpu:catalogOnly,boardId:'manual-DDR4',kitId:'DDR4-2x8'}).platform,'pending')
 assert.equal(analyze(game('counter-strike-2'),{...examplePC,gpu:'RTX 5090'},high1080).minimum.gpu,'unknown')
 console.log('Expanded catalog, mobile variants, and manual DDR checks passed.')
+
+assert.equal(new Set(games.map(item=>item.id)).size,games.length)
+for(const entry of games) {
+  assert.equal(new URL(entry.store).hostname,'store.steampowered.com')
+  assert.equal(new URL(entry.source).protocol,'https:')
+  const references=[entry.minimum,entry.recommended,...entry.profiles.map(item=>item.requirements)].filter(Boolean)
+  for(const requirement of references) {
+    for(const cpu of requirement.cpu) assert(Object.hasOwn(CPUs,cpu),cpu)
+    for(const gpu of requirement.gpu) assert(Object.hasOwn(GPUs,gpu),gpu)
+  }
+}
+const cyberpunk=game('cyberpunk-2077')
+const referenceHigh={...examplePC,cpu:'Intel Core i7-12700',gpu:'RTX 2060 Super'}
+assert.equal(analyze(cyberpunk,referenceHigh,high1080).verdict,'aligned')
+assert.equal(analyze(cyberpunk,{...referenceHigh,gpu:'RTX 4050 (Laptop)'},high1080).verdict,'unknown')
+assert.equal(analyze(cyberpunk,{...referenceHigh,drive:'hdd'},high1080).verdict,'minimumGap')
+assert.equal(analyze(cyberpunk,{...referenceHigh,ram:12},high1080).verdict,'targetGap')
+const cyberUltra={cpu:'Intel Core i9-12900',gpu:'RTX 3080 12 GB',ram:24,drive:'ssd'}
+assert.equal(analyze(cyberpunk,cyberUltra,{resolution:2160,quality:3,fps:60}).checks.drive,'unknown')
+const helldivers=game('helldivers-2')
+const hdLow={cpu:'Intel Core i7-4790K',gpu:'GTX 1050 Ti',ram:8,drive:'hdd'}
+assert.equal(analyze(helldivers,hdLow,{...low1080,fps:30}).verdict,'unknown')
+assert.equal(analyze(helldivers,{...hdLow,drive:'ssd'},{...low1080,fps:30}).verdict,'aligned')
+const elder={...examplePC,cpu:'Intel Core i7-8700K',gpu:'GTX 1070'}
+assert.equal(catalogStatus(game('elden-ring'),elder,high1080),'recommended')
+assert.equal(analyze(game('elden-ring'),elder,high1080).profile,undefined)
+console.log('Publisher profiles, unknown configurations, and hardware references passed.')

@@ -201,6 +201,8 @@
 .build-test-cta h3{font-size:16px}
 .build-test-cta p{margin-top:3px;font-size:13px;color:#c2cde1}
 .build-test-cta button{min-height:44px;text-align:left}
+.requirements-head,.requirements-head .switch{flex-wrap:wrap}
+.requirements .subtle{margin-top:8px}
 @media(max-width:740px){.hero-copy h1{font-size:clamp(40px,9vw,63px)}.hero-copy .home-choices{margin-top:17px}}
 @media(max-width:650px){
   .wizard-mobile-summary{display:block;margin-bottom:12px}

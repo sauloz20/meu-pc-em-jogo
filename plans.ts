@@ -24,9 +24,9 @@ export function optionsForGame(game:Game,pc:PC,target:Target,library:Game[],sele
   const actualBoard = selectedBoard?.boardId ? boards.find(board=>board.id===selectedBoard.boardId) : undefined
   const allowedKits = selectedBoard ? availableKits(pc.cpu,selectedBoard.boardId) : []
   const picks = {
-    gpu: result.requirements.gpu.filter(candidate=>candidate!==pc.gpu&&(GPUs[candidate] ?? -1)>(pc.gpu?GPUs[pc.gpu] ?? -1:-1)).slice(0,3)
+    gpu: result.requirements.gpu.filter(candidate=>candidate!==pc.gpu).slice(0,3)
       .map(gpu=>({next:{...pc,gpu},partLabel:gpu})),
-    cpu: result.requirements.cpu.filter(candidate=>candidate!==pc.cpu&&(CPUs[candidate] ?? -1)>(pc.cpu?CPUs[pc.cpu] ?? -1:-1)&&(!actualBoard||actualBoard.cpus.includes(candidate)))
+    cpu: result.requirements.cpu.filter(candidate=>candidate!==pc.cpu&&(!actualBoard||actualBoard.cpus.includes(candidate)))
       .map(cpu=>({next:{...pc,cpu},partLabel:cpu})),
     ram: (()=>{const needed=result.requirements.ram ?? Infinity;const ram=(actualBoard?allowedKits.map(kit=>kit.capacity).sort((a,b)=>a-b):availableRAM).find(size=>size>=needed);return ram?[{next:{...pc,ram},partLabel:ram+' GB'}]:[]})(),
     drive: [{next:{...pc,drive:'ssd' as const},partLabel:'SSD'}],
@@ -40,12 +40,15 @@ export function optionsForGame(game:Game,pc:PC,target:Target,library:Game[],sele
 
 export function suggestBuilds(games:Game[],target:Target,allowed:'any'|DDR) {
   if(!games.length) return []
+  const referenceGPUs = [...new Set([...verifiedCards,...games.flatMap(game=>[
+    ...game.minimum.gpu,...(game.recommended?.gpu ?? []),...game.profiles.flatMap(profile=>profile.requirements.gpu)
+  ])])]
   const plans = new Map<DDR,{build:Build; results:{game:Game;status:CatalogStatus}[]; score:number; strength:number; met:number; targetCount:number; ddr:DDR}>()
   for(const board of boards) {
     if(allowed!=='any'&&board.ddr!==allowed) continue
     for(const cpu of board.cpus) {
       for(const kit of availableKits(cpu,board.id).filter(kit=>[8,16,32].includes(kit.capacity))) {
-        for(const gpu of verifiedCards) {
+        for(const gpu of referenceGPUs) {
           const build:Build = {...emptyBuild,cpu,gpu,boardId:board.id,ram:kit.capacity,kitId:kit.id,drive:'ssd'}
           const results = games.map(game=>({game,status:catalogStatus(game,build,target)}))
           const targetCount = results.filter(result=>result.status==='aligned').length
