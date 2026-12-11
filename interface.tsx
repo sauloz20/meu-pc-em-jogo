@@ -412,39 +412,52 @@ export default function App() {
     <main className="wrap" ref={screenAnimation}>
       {screen==='compare'&&<Suspense fallback={<p className="screen-intro" role="status">{t('Carregando o comparador…','Loading hardware comparison…')}</p>}><HardwareComparison t={t}/></Suspense>}
       {screen==='home'&&<>
-        <section className="hero">
+        <section className="hero" aria-labelledby="home-title">
           <div className="hero-copy">
-            <h1 data-page-enter>{t('Seu PC roda','Can your PC run')}<br/><em>{t('esse jogo?','this game?')}</em></h1>
+            <h1 id="home-title" data-page-enter>{t('Seu PC roda esse jogo?','Can your PC run this game?')}</h1>
+            <p className="home-intro">{t('Escolha um jogo e compare os requisitos com as peças do seu PC.','Pick a game and compare its requirements with your PC parts.')}</p>
             <form className="hero-search input-search" onSubmit={event=>{
               event.preventDefault()
               if(homeQuery.trim()&&homeGames.length===1) navigate('test',homeGames[0])
               else goCatalog()
             }}>
-              <Search size={18}/><input type="search" aria-label={t('Pesquisar jogo na página inicial','Search for a game from home')}
-                placeholder={t('Qual jogo você quer rodar?','Which game do you want to run?')} value={homeQuery}
+              <Search size={19} aria-hidden="true"/><input type="search" aria-label={t('Pesquisar jogo na página inicial','Search for a game from home')}
+                placeholder={t('Ex.: GTA V ou Forza','E.g. GTA V or Forza')} value={homeQuery}
                 onChange={event=>{setHomeQuery(event.target.value);setHomeFilter('all')}}/>
-              <button type="submit" className="primary">{t('Buscar','Search')}</button>
+              <button type="submit" className="primary">{t('Buscar jogo','Find game')} <ArrowRight size={16} aria-hidden="true"/></button>
             </form>
-            <div className="home-choices grid gap-0">
-              <button className="home-choice home-choice-primary" onClick={()=>navigate('test')}>
-                <span className="home-choice-icon"><Activity size={20}/></span><span><strong>{t('Testar meu PC','Check my PC')}</strong><small>{t('Já tenho um PC. Quero saber como ele roda um jogo.','I have a PC and want to see how it runs a game.')}</small></span><ArrowRight size={17}/>
-              </button>
-              <button className="home-choice" onClick={()=>navigate('build')}>
-                <span className="home-choice-icon"><Cpu size={20}/></span><span><strong>{t('Montar um PC','Build a PC')}</strong><small>{t('Quero escolher peças compatíveis e ver quais jogos a montagem roda.','I want to choose compatible parts and see what the build can run.')}</small></span><ArrowRight size={17}/>
-              </button>
-            </div>
-            <button className="text-button home-example" onClick={()=>navigate('test',defaultGame,exampleCheckPC,true)}><Play size={15}/>{t('Experimentar com um PC de exemplo','Try with an example PC')} <ArrowRight size={15}/></button>
+            <button className="text-button home-example" onClick={()=>navigate('test',defaultGame,exampleCheckPC,true)}><Play size={15} aria-hidden="true"/>{t('Experimentar com um PC de exemplo','Try with an example PC')}</button>
+          </div>
+          <div className="home-choices" role="group" aria-label={t('Ferramentas do Meu PC em Jogo','Meu PC em Jogo tools')}>
+          <button className="home-choice home-choice-primary" onClick={()=>navigate('test')}>
+            <span className="home-choice-icon"><Activity size={21} aria-hidden="true"/></span>
+            <span><strong>{t('Testar meu PC','Check my PC')}</strong><small>{t('Veja se seu PC atende aos requisitos.','See if your PC meets the requirements.')}</small></span>
+            <ArrowRight size={18} aria-hidden="true"/>
+          </button>
+          <button className="home-choice" onClick={()=>navigate('build')}>
+            <span className="home-choice-icon"><Cpu size={21} aria-hidden="true"/></span>
+            <span><strong>{t('Montar um PC','Build a PC')}</strong><small>{t('Escolha peças que funcionam juntas.','Choose parts that work together.')}</small></span>
+            <ArrowRight size={18} aria-hidden="true"/>
+          </button>
+          <button className="home-choice" onClick={()=>navigate('compare')}>
+            <span className="home-choice-icon"><ArrowLeftRight size={21} aria-hidden="true"/></span>
+            <span><strong>{t('Comparar peças','Compare hardware')}</strong><small>{t('Veja a diferença entre duas CPUs ou GPUs.','See how two CPUs or GPUs differ.')}</small></span>
+            <ArrowRight size={18} aria-hidden="true"/>
+          </button>
           </div>
           <figure className="spotlight" data-page-enter>
-            <div className="spotlight-frame"><img className="hero-scene" src={launcherCover} alt="" fetchPriority="high"/></div>
+            <div className="spotlight-frame">
+              <img className="hero-scene" src={launcherCover} alt="" width={1920} height={1080} fetchPriority="high"/>
+              <span className="spotlight-tag"><Gamepad2 size={15} aria-hidden="true"/>{t('Destaque da Steam','Steam spotlight')}</span>
+            </div>
             <figcaption className="spotlight-body">
-              <div><p className="kicker">{t('DESTAQUE DA STEAM','STEAM SPOTLIGHT')}</p><h2>Counter-Strike 2</h2></div>
-              <button className="spotlight-link" onClick={()=>navigate('test',byId('counter-strike-2'))}>{t('Ver requisitos','Check requirements')} <ArrowUpRight size={17}/></button>
+              <h2>Counter-Strike 2</h2>
+              <button className="spotlight-link" onClick={()=>navigate('test',byId('counter-strike-2'))}>{t('Ver requisitos','Check requirements')} <ArrowUpRight size={17} aria-hidden="true"/></button>
             </figcaption>
           </figure>
         </section>
-        <section id="catalog" className="section catalog">
-          <div className="section-head"><h2>{t('Explore os jogos','Explore the games')}</h2><a className="external" href={steamRanking} target="_blank" rel="noreferrer">{t('Ranking ao vivo na Steam','Live Steam ranking')} <ArrowUpRight size={15}/></a></div>
+        <section id="catalog" className="section catalog" aria-labelledby="catalog-title">
+          <div className="section-head"><h2 id="catalog-title">{t('Explore os jogos','Explore the games')}</h2><a className="external" href={steamRanking} target="_blank" rel="noreferrer">{t('Ranking ao vivo na Steam','Live Steam ranking')} <ArrowUpRight size={15}/></a></div>
           <CatalogControls t={t} query={homeQuery} setQuery={setHomeQuery} filter={homeFilter} setFilter={setHomeFilter}
             steamLabel={t('Mais jogados · 09/12/2026','Most played · Dec 9, 2026')}/>
           <p className="catalog-note" aria-live="polite">{homeGames.length} {homeGames.length===1?t('jogo','game'):t('jogos','games')}</p>
