@@ -44,7 +44,7 @@ export function PartsFields({t,pc,onChange,testForm=false,showErrors=false,only=
   const field = (part:Part) => ({id:testForm?'test-'+part:undefined,error:showErrors&&!pc[part]&&part!=='drive'?'test-parts-error':undefined})
   const taskManager = t('No Windows, pressione Ctrl + Shift + Esc. Na aba Desempenho, ', 'On Windows, press Ctrl + Shift + Esc. In the Performance tab, ')
   const ramLabel = t('Memória RAM','RAM')
-  const driveLabel = t('Disco','Drive')
+  const driveLabel = testForm?t('Disco do jogo','Game drive'):t('Disco','Drive')
   return <div className={'parts-fields'+(testForm?' test-parts':'')}>
     {only.includes('cpu')&&<PartPicker {...field('cpu')} t={t} icon={<Cpu size={15}/>} label={t('Processador','Processor')} options={cpuOptions}
       badge={option=>cpuInfo(option).kind==='mobile'?t('Notebook','Laptop'):''}
@@ -61,8 +61,8 @@ export function PartsFields({t,pc,onChange,testForm=false,showErrors=false,only=
         <option value={0}>{t('Selecione','Select')}</option>{ramChoices.map(ram=><option key={ram} value={ram}>{ram} GB</option>)}
       </Select>}
       {only.includes('drive')&&<Select {...field('drive')} icon={<HardDrive size={15}/>} label={driveLabel} value={pc.drive} onChange={drive=>onChange({...pc,drive:drive as PC['drive']})}
-        help={testForm&&<FieldHelp t={t} label={driveLabel} text={taskManager+t('selecione o disco onde o jogo vai ser instalado e veja se aparece SSD ou HDD.','select the drive where the game will be installed and look for SSD or HDD.')}/>}>
-        <option value="">{t('Opcional','Optional')}</option><option value="ssd">SSD</option><option value="hdd">HDD</option>
+        help={testForm&&<FieldHelp t={t} label={driveLabel} text={taskManager+t('selecione o disco onde o jogo vai ser instalado e veja se aparece SSD ou HDD. Alguns jogos exigem SSD.','select the drive where the game will be installed and look for SSD or HDD. Some games require an SSD.')}/>}>
+        <option value="">{t('Não sei','I don’t know')}</option><option value="ssd">SSD</option><option value="hdd">HDD</option>
       </Select>}
     </div>}
   </div>
@@ -99,8 +99,8 @@ export function Favorite({t,name,active,toggle}: {t:Translate;name:string;active
   return <button type="button" className="icon-button favorite" aria-pressed={active} aria-label={t('Favoritar ','Favorite ')+name} onClick={toggle}><Heart size={17} fill={active?'currentColor':'none'}/></button>
 }
 export type CatalogFilter = 'all' | 'steam' | 'free' | 'favorites'
-export function CatalogControls({t,query,setQuery,filter,setFilter,children}: {t:Translate;query:string;setQuery:(query:string)=>void;filter:CatalogFilter;setFilter:(filter:CatalogFilter)=>void;children?:ReactNode}) {
-  const filters:Record<CatalogFilter,string>={all:t('Todos','All'),steam:t('Mais jogados','Most played'),free:t('Gratuitos','Free to play'),favorites:t('Favoritos','Favorites')}
+export function CatalogControls({t,query,setQuery,filter,setFilter,children,steamLabel}: {t:Translate;query:string;setQuery:(query:string)=>void;filter:CatalogFilter;setFilter:(filter:CatalogFilter)=>void;children?:ReactNode;steamLabel?:string}) {
+  const filters:Record<CatalogFilter,string>={all:t('Todos','All'),steam:steamLabel??t('Mais jogados','Most played'),free:t('Gratuitos','Free to play'),favorites:t('Favoritos','Favorites')}
   return <div className="catalog-controls">
     <div className="filter-list" role="group" aria-label={t('Filtrar jogos','Filter games')}>{Object.entries(filters).map(([id,label])=><button type="button" key={id} aria-pressed={filter===id} onClick={()=>setFilter(id as CatalogFilter)}>{label}</button>)}</div>
     <div className="catalog-tools"><label className="input-search"><Search size={17}/><input type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder={t('Buscar jogo','Search games')} aria-label={t('Buscar jogo','Search games')}/></label>{children}</div>

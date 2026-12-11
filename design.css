@@ -151,3 +151,19 @@
 .benchmark-toolbar label{font-size:12px}
 .benchmark-conditions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:6px;padding:5px 8px;background:var(--ink)}
 @media(max-width:740px){.upgrade-grid{grid-template-columns:1fr}}
+
+.hero-search{max-width:510px;gap:8px;padding:4px 4px 4px 10px;margin-top:20px}
+.hero-search input{flex:1;width:auto;min-width:0}
+.hero-search button{min-height:34px}
+.hero-copy .hero-search+.home-choices{margin-top:14px}
+.home-example{color:var(--lime)}
+.first-next{display:grid;justify-items:start;gap:5px;margin:9px 0}
+.first-next .subtle{margin-top:4px}
+.diagnosis-profiles{scroll-margin-top:14px}
+.build-paths{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 14px}
+.build-paths [aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
+.build-planner .panel-title svg{color:var(--lime)}
+.wizard-extra{margin:10px 0 14px}
+.wizard-extra p{margin-top:5px}
+.benchmark-submit{margin-top:10px}
+@media(max-width:740px){.hero-search input{font-size:16px}}

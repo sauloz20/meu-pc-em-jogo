@@ -107,7 +107,9 @@ export function Benchmarks({t,game,pc,target}: {t:Translate;game:Game;pc:PC;targ
         <a className="external" href={item.evidence} target="_blank" rel="noreferrer">{t('Ver evidência','View evidence')} <ArrowUpRight size={14}/></a>{' '}
         <a className="external" href={item.link} target="_blank" rel="noreferrer">{t('Ver teste publicado','View published report')} <ArrowUpRight size={14}/></a>
       </article>)}
-      <form className="bench-form" onSubmit={event=>{
+      <details className="quick-details benchmark-submit">
+        <summary>{t('Enviar meu benchmark','Submit my benchmark')}</summary>
+      <form className="bench-form target-options-body" onSubmit={event=>{
         event.preventDefault()
         if(!pc.cpu||!pc.gpu||!pc.ram||!pc.drive||!method.trim()||!version.trim()||!evidenceURL(evidence.trim())||
           !rayTracing||!upscaling||!frameGeneration||(upscaling!=='Off'&&!upscalingPreset.trim())||
@@ -144,6 +146,7 @@ export function Benchmarks({t,game,pc,target}: {t:Translate;game:Game;pc:PC;targ
         <button className="secondary" type="submit">{t('Revisar envio no GitHub','Review submission on GitHub')} <ArrowUpRight size={15}/></button>
         <p className="subtle"><CircleHelp size={14}/> {t('Um responsável revisa o teste antes de ele aparecer aqui. O envio usa uma conta do GitHub.','A maintainer reviews the test before it appears here. Submission requires a GitHub account.')}</p>
       </form>
+      </details>
     </div>
   </details>
 }

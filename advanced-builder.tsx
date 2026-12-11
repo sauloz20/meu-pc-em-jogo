@@ -23,10 +23,10 @@ export function BuildPlanner({t,target,setTarget,apply}: {t:Translate;target:Tar
   const list=plans.filter(plan=>{const total=quoteTotal(quotes[quoteKey(plan.build)]??{});return !onlyBudget||!budgetValue||(total!==null&&total<=budgetValue)})
   const labels = statusLabels(t)
 
-  return <details className="panel build-planner">
-    <summary><ListChecks size={20}/><strong>{t('Monte um PC para seus jogos','Build a PC for your games')}</strong></summary>
+  return <section className="panel build-planner" aria-labelledby="game-build-title">
+    <h2 className="panel-title" id="game-build-title"><ListChecks size={20}/>{t('Quais jogos quer rodar?','Which games do you want to run?')}</h2>
     <p>{t('Escolha os jogos e compare uma montagem por geração de memória. A meta usada é','Choose your games and compare one build per memory generation. The current target is')} <strong>{targetLabel(t,target)}</strong>.</p>
-    <fieldset className="plan-games"><legend>{t('Quais jogos quer jogar?','Which games do you want to play?')}</legend>
+    <fieldset className="plan-games"><legend>{t('Jogos','Games')}</legend>
       {games.map(game=><label key={game.id}><input type="checkbox" checked={selected.includes(game.id)} onChange={event=>setSelected(previous=>event.target.checked?[...previous,game.id]:previous.filter(id=>id!==game.id))}/>{game.name}</label>)}
     </fieldset>
     <TargetOptions t={t} target={target} onChange={setTarget}/>
@@ -54,5 +54,5 @@ export function BuildPlanner({t,target,setTarget,apply}: {t:Translate;target:Tar
     })}</div>
     {!selected.length&&<p className="subtle">{t('Marque ao menos um jogo para gerar sugestões.','Select at least one game to see suggestions.')}</p>}
     {!!selected.length&&!list.length&&<p className="subtle">{t('Nenhuma montagem atende aos filtros com os dados disponíveis.','No build matches these filters with the available data.')}</p>}
-  </details>
+  </section>
 }

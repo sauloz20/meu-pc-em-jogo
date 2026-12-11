@@ -82,6 +82,7 @@ export function BuildWizard({t,build,update,children,onExample}: {
   const limit = firstMissing===-1 ? review : firstMissing
   const [current,setCurrent]=useState(firstMissing===-1?review:firstMissing)
   const index = Math.min(current,limit)
+  const optionalStep=index>=core&&index<review
   const step=steps[index]
   const stageAnimation=useEntrance<HTMLElement>('.wizard-section-head',index,8)
   const heading=useRef<HTMLHeadingElement>(null)
@@ -123,8 +124,8 @@ export function BuildWizard({t,build,update,children,onExample}: {
         const eligible=compatibleBoards(cpu)
         const verified=eligible.filter(item=>!item.pending)
         const memory=[...new Set(verified.map(item=>item.ddr))]
-        return {id:cpu,title:cpu,family:cpuInfo(cpu).brand,tag:verified[0]?.socket,meta:memory.length?memory.join(' / '):t('Plataforma a conferir','Platform needs verification'),choose:()=>set({cpu})}
-      })
+        return {id:cpu,title:cpu,family:cpuInfo(cpu).brand,tag:verified[0]?.socket,meta:memory.length?memory.join(' / '):t('Confira quais placas-mãe aceitam este processador','Check which motherboards support this processor'),choose:()=>set({cpu})}
+      }).sort((a,b)=>Number(Boolean(b.tag))-Number(Boolean(a.tag)))
       break
     case 'board':
       cards=sockets.map(item=>({id:item.id,title:item.pending?t('Placa-mãe fora do catálogo','Motherboard outside the catalog'):item.name,tag:item.ddr,meta:item.pending?t('Escolha o DDR informado na ficha da sua placa. Soquete e BIOS ficam a conferir.','Choose the DDR listed in your board specs. Socket and BIOS remain unverified.'):item.socket+' · '+item.format+' · '+item.slots+' '+t('slots','slots'),source:item.source,choose:()=>set({boardId:item.id})}))
@@ -146,7 +147,7 @@ export function BuildWizard({t,build,update,children,onExample}: {
   }
 
   const advice = {
-    cpu:t('O processador define as plataformas e os tipos de memória disponíveis.','The processor determines which platforms and memory types are available.'),
+    cpu:t('Comece pelo processador. As primeiras opções têm placas-mãe cadastradas no montador.','Start with the processor. The first options have motherboards listed in the builder.'),
     board:sockets[0]?.pending?t('Nenhuma placa verificada para esta CPU. Você pode informar o DDR da sua placa para continuar.','No verified board for this CPU. Enter the DDR type from your board specs to continue.'):
       t('Mostrando placas-mãe ','Showing motherboards with ')+socketTypes.join(' / ')+t(' com memória ',' sockets and ')+memoryTypes.join(' / ')+'.',
     ram:board?t('Mostrando apenas kits ','Showing only ')+board.ddr+t(' para a placa selecionada.',' kits for the selected board.'):'',
@@ -162,11 +163,14 @@ export function BuildWizard({t,build,update,children,onExample}: {
 
   return <div className="build-wizard" id="build-editor">
     <div className="wizard-progress-top">
-      <p>{t('Etapa ','Step ')}<strong>{index+1}/{steps.length}</strong></p>
+      <p>{optionalStep?t('Detalhes opcionais','Optional details'):t('Peças principais','Main parts')} <strong>{optionalStep?(index-core+1)+'/'+(review-core):essentialsComplete+'/'+core}</strong></p>
       {essentialsComplete===core&&index<review&&<button type="button" className="text-button" onClick={()=>move(review)}>{t('Ir para a revisão','Go to review')}<ArrowRight size={15}/></button>}
     </div>
     <ol className="wizard-steps" aria-label={t('Etapas da montagem','Build steps')}>
-      {steps.map((entry,n)=>{const StepIcon=entry.icon;return <li key={entry.id}>
+      {steps.map((entry,n)=>{
+        if(optionalStep ? n<core : n>=core&&n<review) return null
+        if(n===review&&essentialsComplete<core) return null
+        const StepIcon=entry.icon;return <li key={entry.id}>
         <button type="button" ref={n===index?activeStep:undefined} disabled={n>limit} aria-current={n===index?'step':undefined} onClick={()=>move(n)}>
           {componentNames[n]?<Check size={15}/>:<StepIcon size={15}/>} {labels(entry,t)}
         </button></li>})}
@@ -210,12 +214,15 @@ export function BuildWizard({t,build,update,children,onExample}: {
           {validations.filter((_,i)=>step.id==='review'||(step.id==='psu'?i>2:i===1||i===2)).map(([label,status])=><li key={label}>
             <span>{label}</span><strong className={status}>{status==='pass'?t('Atende','Matches'):status==='fail'?t('Incompatível','Mismatch'):t('A conferir','Needs details')}</strong>
           </li>)}</ul>}
-        {step.id==='review'&&children}
+        {step.id==='review'&&<><div className="wizard-extra">
+          <button type="button" className="secondary" onClick={()=>move(core)}>{t('Conferir fonte, gabinete e outros detalhes','Check power supply, case and other details')} <ArrowRight size={15}/></button>
+          <p className="subtle">{t('Etapa opcional para simular jogos. Confira esses componentes antes de comprar.','Optional for checking games. Check these components before buying.')}</p>
+        </div>{children}</>}
       </section>
       <aside className="panel wizard-summary">
         <div className="panel-title"><span className="tile"><ListChecks size={19}/></span><h2>{t('Minhas peças','My parts')}</h2></div>
         <label className="wizard-progress">{t('Peças principais','Main components')} <strong>{essentialsComplete}/{core}</strong><progress value={essentialsComplete} max={core}/></label>
-        <ol className="wizard-summary-list">{steps.slice(0,review).map((entry,n)=><li key={entry.id}>
+        <ol className="wizard-summary-list">{steps.slice(0,optionalStep?review:core).map((entry,n)=><li key={entry.id}>
           <button type="button" disabled={n>limit} onClick={()=>move(n)} aria-current={n===index?'step':undefined}>
             <span>{labels(entry,t)}</span><strong>{componentNames[n]||t('A selecionar','Not selected')}</strong>
           </button>
@@ -225,9 +232,9 @@ export function BuildWizard({t,build,update,children,onExample}: {
     </div>
     <footer className="wizard-actions">
       <p>{index<core?(selected?t('Peça selecionada.','Part selected.'):t('Escolha uma peça para avançar.','Select a part to continue.')):index===review?t('Montagem pronta para revisar.','Build ready for review.'):t('Esta etapa é opcional.','This step is optional.')}</p>
-      <div><button className="secondary" type="button" disabled={!index} onClick={()=>move(index-1)}><ArrowLeft size={16}/>{t('Voltar','Back')}</button>
-        {index<review&&<button className="primary" type="button" disabled={index<core&&!selected} onClick={()=>move(index+1)}>
-          {index>=core&&!componentNames[index]?t('Pular etapa','Skip step'):t('Avançar','Continue')}<ArrowRight size={16}/>
+      <div><button className="secondary" type="button" disabled={!index} onClick={()=>move(index===review?core-1:index-1)}><ArrowLeft size={16}/>{t('Voltar','Back')}</button>
+        {index<review&&<button className="primary" type="button" disabled={index<core&&!selected} onClick={()=>move(index===core-1?review:index+1)}>
+          {index===core-1?t('Revisar montagem','Review build'):index>=core&&!componentNames[index]?t('Pular etapa','Skip step'):t('Avançar','Continue')}<ArrowRight size={16}/>
         </button>}
       </div>
     </footer>
