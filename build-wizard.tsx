@@ -4,6 +4,7 @@ import { GPUs, type GPU } from './data'
 import { cpuInfo, gpuInfo, nameMatches } from './hardware-catalog'
 import { availableKits, boardById, checkBuild, compatibleBoards, desktopCPUs, updatePlatform, type Accessories, type Build } from './platform'
 import { Select, type Translate } from './ui'
+import { useEntrance } from './entrance'
 
 const steps = [
   {id:'cpu',title:['Processador','Processor'],icon:Cpu},
@@ -82,6 +83,7 @@ export function BuildWizard({t,build,update,children,onExample}: {
   const [current,setCurrent]=useState(firstMissing===-1?review:firstMissing)
   const index = Math.min(current,limit)
   const step=steps[index]
+  const stageAnimation=useEntrance<HTMLElement>('.wizard-section-head',index,8)
   const heading=useRef<HTMLHeadingElement>(null)
   const activeStep=useRef<HTMLButtonElement>(null)
   const sectionTitle=useId()
@@ -170,7 +172,7 @@ export function BuildWizard({t,build,update,children,onExample}: {
         </button></li>})}
     </ol>
     <div className="wizard-layout">
-      <section className="wizard-main" aria-labelledby={sectionTitle}>
+      <section ref={stageAnimation} className="wizard-main" aria-labelledby={sectionTitle}>
         <header className="wizard-section-head">
           <span className="wizard-title-icon"><Icon size={22}/></span>
           <div><h2 id={sectionTitle} ref={heading} tabIndex={-1}>{labels(step,t)}</h2><p>{advice}</p></div>
