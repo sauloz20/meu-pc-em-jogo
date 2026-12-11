@@ -559,6 +559,13 @@ export default function App() {
       </>}
       <details className="method panel" id="method"><summary><CircleHelp size={18}/>{t('Como a análise funciona','How the analysis works')}<ArrowDown size={15}/></summary><p>{t('Comparamos os modelos de CPU e GPU, a quantidade de RAM e o tipo de disco com as fichas oficiais de Windows. Se a ficha não documentar a meta exata de resolução, qualidade e FPS, ela aparece como sem confirmação. Benchmarks da comunidade são medições publicadas com as condições do teste.','We compare CPU and GPU models, the amount of RAM and drive type against official Windows specs. If the specs do not document the exact resolution, preset and frame rate target, it remains unconfirmed. Community benchmarks are published measurements with their test conditions.')}</p><p>{t('O montador filtra placa-mãe e RAM por plataforma e confere gabinete e fonte com os dados informados. Antes de comprar, confira a versão da BIOS e a ficha do modelo exato.','The builder filters motherboards and RAM by platform and checks the case and PSU from the details you enter. Check the BIOS version and exact model specifications before buying.')}</p></details>
     </main>
-    <footer className="wrap footer"><div><Gamepad2 size={19}/><strong>Meu PC em Jogo</strong></div><p>{t('Configurações e favoritos salvos neste navegador.','Setups and favorites are saved in this browser.')}</p><a href="https://github.com/sauloz20/meu-pc-em-jogo" target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={14}/></a></footer>
+    <footer className="wrap footer">
+      <div><Gamepad2 size={19}/><strong>Meu PC em Jogo</strong></div>
+      <p>{t('Configurações e favoritos salvos neste navegador.','Setups and favorites are saved in this browser.')}</p>
+      {screen==='home'&&<a href="https://github.com/sauloz20" target="_blank" rel="noreferrer">
+        <span>{t('Desenvolvido por','Developed by')} <strong>sauloz20</strong></span> <ArrowUpRight size={14} aria-hidden="true"/>
+      </a>}
+      <a href="https://github.com/sauloz20/meu-pc-em-jogo" target="_blank" rel="noreferrer">{t('Código no GitHub','Source code on GitHub')} <ArrowUpRight size={14} aria-hidden="true"/></a>
+    </footer>
   </div>
 }
