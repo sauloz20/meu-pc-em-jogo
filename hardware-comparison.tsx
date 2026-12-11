@@ -39,6 +39,7 @@ export default function HardwareComparison({t}: {t:Translate}) {
   const [pair,setPair]=useState(readPair)
   const [copy,setCopy]=useState('')
   const [showLink,setShowLink]=useState(false)
+  const [differencesOnly,setDifferencesOnly]=useState(false)
   const {category,left,right}=pair
   const cpu=category==='cpu'
   const info=cpu?cpuInfo:gpuInfo
@@ -65,6 +66,10 @@ export default function HardwareComparison({t}: {t:Translate}) {
     {key:'single',label:t('Índice de um núcleo','Single-core index')},
     {key:'overall',label:t('Índice geral de CPU','Overall CPU index')},
   ]:[{key:'raster',label:t('Índice de rasterização','Rasterization index')}]
+  const showBrand = !differencesOnly || info(left).brand !== info(right).brand
+  const showKind = !differencesOnly || kind(left) !== kind(right)
+  const visibleFields = fields.filter(({key})=>!differencesOnly||
+    (detailsA?.[key]!==undefined&&detailsB?.[key]!==undefined&&detailsA[key]!==detailsB[key]))
   const hasComparableMetric=metrics.some(({key})=>detailsA?.[key]!==undefined&&detailsB?.[key]!==undefined)
   useEffect(()=>{
     const onRoute=()=>{setPair(readPair());setCopy('');setShowLink(false)}
@@ -79,7 +84,10 @@ export default function HardwareComparison({t}: {t:Translate}) {
     history.replaceState(null,'',comparisonURL(next))
   }
   function switchCategory(next:Category) {
-    if(next!==category) update({category:next,left:'',right:''})
+    if(next!==category) {
+      setDifferencesOnly(false)
+      update({category:next,left:'',right:''})
+    }
   }
   function specValue(item:Specs|undefined,key:keyof Specs,unit?:string) {
     const value=item?.[key]
@@ -121,17 +129,22 @@ export default function HardwareComparison({t}: {t:Translate}) {
     </section>
     {ready&&<div className="hardware-results" aria-live="polite">
       {differentKind&&<p className="hardware-platform-note">{t('Você escolheu peças de tipos diferentes. Em notebooks, o desempenho também depende dos limites de energia e da refrigeração do aparelho.','You selected different hardware types. Laptop performance also depends on the device’s power and cooling limits.')}</p>}
-      <section className="panel">
-        <h2>{t('Especificações lado a lado','Specifications side by side')}</h2>
+      <section className="panel comparison-specs">
+        <div className="comparison-table-header">
+          <h2>{t('Especificações lado a lado','Specifications side by side')}</h2>
+          <label><input type="checkbox" checked={differencesOnly} onChange={event=>setDifferencesOnly(event.target.checked)}/> {t('Só diferenças','Differences only')}</label>
+        </div>
         <div className="table-wrap"><table><thead><tr><th scope="col">{t('Característica','Specification')}</th><th scope="col">{left}</th><th scope="col">{right}</th></tr></thead>
           <tbody>
-            <tr><th scope="row">{t('Fabricante','Brand')}</th><td>{info(left).brand}</td><td>{info(right).brand}</td></tr>
-            <tr><th scope="row">{t('Tipo','Type')}</th><td>{kind(left)}</td><td>{kind(right)}</td></tr>
-            {fields.map(({key,label,unit})=><tr key={key}><th scope="row">{label}</th><td>{specValue(detailsA,key,unit)}</td><td>{specValue(detailsB,key,unit)}</td></tr>)}
+            {showBrand&&<tr><th scope="row">{t('Fabricante','Brand')}</th><td>{info(left).brand}</td><td>{info(right).brand}</td></tr>}
+            {showKind&&<tr><th scope="row">{t('Tipo','Type')}</th><td>{kind(left)}</td><td>{kind(right)}</td></tr>}
+            {visibleFields.map(({key,label,unit})=><tr key={key}><th scope="row">{label}</th><td>{specValue(detailsA,key,unit)}</td><td>{specValue(detailsB,key,unit)}</td></tr>)}
+            {!showBrand&&!showKind&&!visibleFields.length&&
+              <tr><td colSpan={3}>{t('Não há diferenças com dados para os dois modelos.','There are no differences with data for both models.')}</td></tr>}
           </tbody></table></div>
         <p className="subtle">{t('O traço indica dado indisponível para a variante selecionada.','A dash indicates data unavailable for the selected variant.')}</p>
       </section>
-      <section className="panel">
+      <section className="panel comparison-indices">
         <h2>{t('Índices de desempenho','Performance indices')}</h2>
         <p className="subtle">{t('Escala de 0 a 100 do catálogo de referência. Os índices são indicativos e não representam FPS medido.','Reference catalog scale from 0 to 100. These indices are indicative and do not represent measured FPS.')}</p>
         {!hasComparableMetric&&<p className="hardware-platform-note">{t('Ainda não há um índice em comum para estas duas variantes.','There is no common index for these two variants yet.')}</p>}

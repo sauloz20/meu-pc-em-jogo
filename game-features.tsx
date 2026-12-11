@@ -43,8 +43,7 @@ export function PlayAdvice({t,game,pc,target,apply,compare}: {
   </div>
 }
 
-export function Benchmarks({t,game,pc,target}: {t:Translate;game:Game;pc:PC;target:Target}) {
-  const [visible,setVisible] = useState(false)
+export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;pc:PC;target:Target;expanded:boolean}) {
   const [items,setItems] = useState<Benchmark[]>([])
   const [load,setLoad] = useState<'idle'|'loading'|'ready'|'error'>('idle')
   const [fps,setFPS] = useState(()=>read('mpj-benchmark-'+game.id+'-fps',''))
@@ -59,7 +58,7 @@ export function Benchmarks({t,game,pc,target}: {t:Translate;game:Game;pc:PC;targ
   const [valid,setValid] = useState(false)
 
   useEffect(()=>{
-    if(!visible||load==='ready') return
+    if(!expanded||load==='ready') return
     const controller=new AbortController()
     setLoad('loading')
     loadReviewedReports(controller.signal).then(reports=>{
@@ -67,7 +66,7 @@ export function Benchmarks({t,game,pc,target}: {t:Translate;game:Game;pc:PC;targ
     })
       .catch(()=>{if(!controller.signal.aborted)setLoad('error')})
     return ()=>controller.abort()
-  },[visible])
+  },[expanded])
 
   const comparable = (item:Benchmark) => item.cpu===pc.cpu && item.gpu===pc.gpu && item.ram===pc.ram && item.drive===pc.drive &&
     item.resolution===target.resolution && item.quality===benchmarkQualities[target.quality]
@@ -80,8 +79,8 @@ export function Benchmarks({t,game,pc,target}: {t:Translate;game:Game;pc:PC;targ
     body:['Game: '+game.id,'Target: '+resolutionText(target.resolution)+' / '+benchmarkQualities[target.quality]+' / '+target.fps+' FPS',
       'Add the CPU, GPU and RAM you would like tested (optional).'].join('\n'),
   })
-  return <details className="quick-details benchmark-panel" onToggle={event=>setVisible(event.currentTarget.open)}>
-    <summary><Activity size={16}/><strong>{t('Benchmarks da comunidade','Community benchmarks')}</strong></summary>
+  return <section className="bench-report" aria-labelledby="bench-report-title">
+    <h4 id="bench-report-title"><Activity size={17}/>{t('Benchmarks da comunidade','Community benchmarks')}</h4>
     <div className="target-options-body">
       <p className="subtle">{t('FPS medido por jogadores nas condições descritas. A comparação oficial usa os requisitos do estúdio.','FPS measured by players under the stated conditions. The official comparison uses publisher requirements.')}</p>
       {load==='loading'&&<p role="status">{t('Carregando testes…','Loading reports…')}</p>}
@@ -148,5 +147,5 @@ export function Benchmarks({t,game,pc,target}: {t:Translate;game:Game;pc:PC;targ
       </form>
       </details>
     </div>
-  </details>
+  </section>
 }

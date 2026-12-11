@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Activity, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUpRight, Bookmark, Check, ChevronDown, CircleHelp, Cpu, Gamepad2, Globe2, Layers3, Link2, ListFilter, Play, Search, Trash2 } from 'lucide-react'
+import { Activity, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUpRight, Bookmark, Check, ChevronDown, CircleHelp, Cpu, Gamepad2, Globe2, LayoutGrid, Layers3, Link2, List, ListFilter, Play, Search, Trash2 } from 'lucide-react'
 import { emptyPC, examplePC, games, type Game, type PC, type Target } from './data'
 import { analyze, catalogStatus, completePC, sameTarget, type CatalogStatus, type Part } from './engine'
 import { cleanBuild, createShareLink, defaultGame, defaultTarget, getRoute, read, restorePC, save, steamRanking, type Screen } from './session'
@@ -14,9 +14,11 @@ import { UpgradeComparison } from './upgrade-comparison'
 import { CompareBuilds, ShoppingSheet, type SavedBuild } from './build-extras'
 import { optionsForGame } from './plans'
 import { useEntrance } from './entrance'
+import 'bootstrap/dist/css/bootstrap-grid.min.css'
 import './style.css'
 import './visual-system.css'
 import './design.css'
+import './workbench.css'
 
 const HardwareComparison=lazy(()=>import('./hardware-comparison'))
 const RequirementsPanel=lazy(()=>import('./requirements-panel'))
@@ -24,10 +26,10 @@ type Language = 'pt'|'en'
 const exampleBuild:Build={...emptyBuild,...examplePC,boardId:'a520m-a-pro',kitId:'DDR4-2x8'}
 const exampleCheckPC:PC={cpu:'Intel Core i5-8400',gpu:'GTX 1650',ram:16,drive:'ssd'}
 const launcherCover = 'https://image.api.playstation.com/vulcan/ap/rnd/202601/1616/72ef69676c4b28b923f29039a41c28248a2c8a700ec7599f.jpg'
+const featuredIds = ['forza-horizon-6', 'red-dead-redemption-2', 'cyberpunk-2077']
 const order: CatalogStatus[] = ['aligned','recommended','minimum','unknown','below','incomplete']
 const checkKey = (game:Game, pc:PC, target:Target) => JSON.stringify([game.id,pc.cpu,pc.gpu,pc.ram,pc.drive,target.resolution,target.quality,target.fps])
 const byId = (id:string) => games.find(game=>game.id===id) ?? defaultGame
-const featuredGame = byId('forza-horizon-6')
 const gameNames = games.map(game=>game.name)
 const viewportScroll = () => window.scrollTo({top:0,behavior:'auto'})
 const matches = (name:string, query:string) => name.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').includes(query.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,''))
@@ -59,6 +61,8 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
   favorite:boolean;toggleFavorite:()=>void;openCompare:(candidate?:PC)=>void;resultRun:number|null
 }) {
   const resultAnimation=useEntrance<HTMLDivElement>('[data-verdict]',resultRun,6)
+  const [resultView, setResultView] = useState<'specs' | 'benchmarks' | 'upgrades'>('specs')
+  const resultViewAnimation = useEntrance<HTMLDivElement>('[data-result-view]:not([hidden])',resultView,5)
   const result = analyze(game,pc,target)
   const fit = catalogStatus(game,pc,target)
   const complete = completePC(pc)
@@ -117,13 +121,23 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
           <p className="subtle">{t('Esta opção atende ao requisito de ','This option meets the requirement for ')}{part[referenceUpgrade.part].toLowerCase()}.</p>
         </div>:null}
         {!alternative&&!referenceUpgrade&&game.profiles.length>0&&outsideProfile&&<button type="button" className="text-button" onClick={()=>{
-          const settings=document.getElementById('published-game-settings')
-          settings?.focus({preventScroll:true})
-          settings?.scrollIntoView({block:'start'})
+          setResultView('specs')
+          requestAnimationFrame(()=>{
+            const settings=document.getElementById('published-game-settings')
+            settings?.focus({preventScroll:true})
+            settings?.scrollIntoView({block:'start'})
+          })
         }}>{t('Ver configurações do estúdio','See publisher settings')} <ArrowDown size={15}/></button>}
       </div>}
       <TargetOptions t={t} target={target} onChange={setTarget}/>
       </div>
+      <div className="report-switch" role="group" aria-label={t('Seções do resultado','Result sections')}>
+        <button type="button" aria-pressed={resultView==='specs'} onClick={()=>setResultView('specs')}><ListFilter size={17}/>{t('Requisitos','Requirements')}</button>
+        <button type="button" aria-pressed={resultView==='benchmarks'} onClick={()=>setResultView('benchmarks')}><Activity size={17}/>{t('Benchmarks','Benchmarks')}</button>
+        <button type="button" aria-pressed={resultView==='upgrades'} onClick={()=>setResultView('upgrades')}><ArrowLeftRight size={17}/>{t('Upgrades','Upgrades')}</button>
+      </div>
+      <div ref={resultViewAnimation}>
+      <div hidden={resultView!=='specs'} data-result-view>
       <Suspense fallback={<p className="subtle" role="status">{t('Carregando requisitos…','Loading requirements…')}</p>}>
         <RequirementsPanel key={game.id} t={t} game={game} pc={pc} target={target}/>
       </Suspense>
@@ -132,17 +146,23 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
           <div className="panel-actions">{game.profiles.map(profile=><button key={targetLabel(t,profile)} type="button" className="secondary"
             aria-pressed={sameTarget(profile,target)} onClick={()=>tryTarget({resolution:profile.resolution,quality:profile.quality,fps:profile.fps})}>{targetLabel(t,profile)}</button>)}</div>
       </div>}
-      {resultRun!==null&&<div className="result-next">
-        <PlayAdvice t={t} game={game} pc={pc} target={target} apply={tryTarget} compare={openCompare}/>
-        <button className="secondary" onClick={()=>openCompare()}><ArrowLeftRight size={17}/>{t('Comparar upgrades','Compare upgrades')}</button>
-      </div>}
       {(game.notes||(resultRun!==null&&actionable&&needed.length>0))&&<details className="quick-details result-details" key={game.id}><summary><ListFilter size={16}/><span>{t('Ver detalhes técnicos','See technical details')}</span><ChevronDown size={16}/></summary>
         {game.notes&&<p className="subtle">{game.notes[t('pt','en')==='pt'?0:1]}</p>}
         <p className="subtle">{t('A comparação usa a ficha oficial. O FPS real depende das condições do teste.','The comparison uses official specs. Actual FPS depends on test conditions.')}</p>
         {resultRun!==null&&actionable&&needed.length>0&&<div className="upgrade-callout"><h3>{t('O que precisa mudar','What needs to change')}</h3>
           <ul>{needed.map(item=><li key={item}><strong>{part[item]}</strong><span>{t('Seu PC: ','Your PC: ')}{installed[item]} · {result.verdict==='minimumGap'?t('O jogo pede: ','The game requires: '):t('Para esta meta: ','For this target: ')}{candidates[item]}</span></li>)}</ul></div>}
       </details>}
-      <Benchmarks key={game.id} t={t} game={game} pc={pc} target={target}/>
+      </div>
+      <div hidden={resultView!=='benchmarks'} data-result-view>
+        <Benchmarks key={game.id} t={t} game={game} pc={pc} target={target} expanded={resultView==='benchmarks'}/>
+      </div>
+      <div hidden={resultView!=='upgrades'} data-result-view>
+        {resultRun!==null?<div className="result-next">
+          <PlayAdvice t={t} game={game} pc={pc} target={target} apply={tryTarget} compare={openCompare}/>
+          <button className="secondary" type="button" onClick={()=>openCompare()}><ArrowLeftRight size={17}/>{t('Comparar upgrades','Compare upgrades')}</button>
+        </div>:<p className="empty">{t('Preencha suas peças e veja o resultado para simular upgrades.','Enter your parts and see the result to simulate upgrades.')}</p>}
+      </div>
+      </div>
       {resultRun!==null&&<div className="panel-actions"><ShareButton t={t} screen="test" game={game} target={target} pc={pc}/></div>}
     </div>
   </section>
@@ -150,6 +170,10 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
 
 
 export default function App() {
+  const [featuredIndex,setFeaturedIndex] = useState(0)
+  const [catalogLayout,setCatalogLayout] = useState<'covers' | 'list'>('covers')
+  const featuredGame = byId(featuredIds[featuredIndex])
+  const featuredAnimation=useEntrance<HTMLElement>('[data-featured-content]',featuredGame.id,8)
   const [browserRoute] = useState(getRoute)
   const [language,setLanguage] = useState<Language>(()=>read<string>('mpj-language',navigator.language.startsWith('pt')?'pt':'en')==='en'?'en':'pt')
   const [screen,setScreen] = useState<Screen>(browserRoute.screen)
@@ -346,21 +370,21 @@ export default function App() {
     .filter(({fit})=>buildMatch==='all'||(buildMatch==='playable'&&['aligned','recommended','minimum'].includes(fit))||fit===buildMatch)
     .sort((a,b)=>buildSort==='fit'?order.indexOf(a.fit)-order.indexOf(b.fit):buildSort==='name'?a.item.name.localeCompare(b.item.name):0)
 
-  return <div className={'site-shell screen-'+screen}>
-    <header className="header"><div className="wrap top">
+  return <div className={'site-shell workbench screen-'+screen}>
+    <header className="header workspace-rail"><div className="top">
       <a className="brand" href="./" onClick={event=>{event.preventDefault();navigate('home')}}><span className="logo"><Gamepad2 size={21}/></span><span>Meu PC em Jogo</span></a>
-      <nav aria-label={t('Navegação principal','Main navigation')}><button aria-current={screen==='home'?'page':undefined} onClick={goCatalog}><Gamepad2 size={17}/>{t('Jogos','Games')}</button><button aria-current={screen==='test'?'page':undefined} onClick={()=>navigate('test')}><Activity size={17}/>{t('Testar PC','Check PC')}</button><button aria-current={screen==='build'?'page':undefined} onClick={()=>navigate('build')}><Cpu size={17}/>{t('Montar PC','Build PC')}</button><button aria-current={screen==='compare'?'page':undefined} onClick={()=>navigate('compare')}><ArrowLeftRight size={17}/>{t('Comparar peças','Compare hardware')}</button></nav>
+      <nav aria-label={t('Navegação principal','Main navigation')}><button aria-current={screen==='home'?'page':undefined} onClick={()=>navigate('home')}><LayoutGrid size={19}/>{t('Biblioteca','Library')}</button><button aria-current={screen==='test'?'page':undefined} onClick={()=>navigate('test')}><Activity size={19}/>{t('Testar PC','Check PC')}</button><button aria-current={screen==='build'?'page':undefined} onClick={()=>navigate('build')}><Cpu size={19}/>{t('Montar PC','Build PC')}</button><button aria-current={screen==='compare'?'page':undefined} onClick={()=>navigate('compare')}><ArrowLeftRight size={19}/>{t('Comparar peças','Compare hardware')}</button></nav>
       <button className="language" onClick={()=>{const next=language==='pt'?'en':'pt';setLanguage(next);save('mpj-language',next)}} aria-label={t('Mudar para inglês','Switch to Portuguese')}><Globe2 size={16}/>{language.toUpperCase()}</button>
     </div></header>
 
     <main className="wrap" ref={screenAnimation}>
       {screen==='compare'&&<Suspense fallback={<p className="screen-intro" role="status">{t('Carregando o comparador…','Loading hardware comparison…')}</p>}><HardwareComparison t={t}/></Suspense>}
       {screen==='home'&&<>
-        <section className="hero" aria-labelledby="home-title">
-          <div className="wrap hero-layout">
-          <div className="hero-copy">
-            <h1 id="home-title" data-page-enter>{t('Seu PC roda esse jogo?','Can your PC run this game?')}</h1>
-            <p className="home-intro">{t('Escolha um jogo e compare os requisitos com as peças do seu PC.','Pick a game and compare its requirements with your PC parts.')}</p>
+        <header className="library-heading" data-page-enter>
+          <div>
+            <h1>{t('Seu próximo jogo','Your next game')}</h1>
+            <p>{t('Encontre um jogo e veja o que ele exige do seu PC.','Find a game and see what it requires from your PC.')}</p>
+          </div>
             <form className="hero-search input-search" onSubmit={event=>{
               event.preventDefault()
               if(homeQuery.trim()&&homeGames.length===1) navigate('test',homeGames[0])
@@ -371,60 +395,74 @@ export default function App() {
                 onChange={event=>{setHomeQuery(event.target.value);setHomeFilter('all')}}/>
               <button type="submit" className="primary">{t('Buscar jogo','Find game')} <ArrowRight size={16} aria-hidden="true"/></button>
             </form>
-            <button className="text-button home-example" onClick={()=>navigate('test',defaultGame,exampleCheckPC,true)}><Play size={15} aria-hidden="true"/>{t('Experimentar com um PC de exemplo','Try with an example PC')}</button>
-          </div>
-          <figure className="spotlight" data-page-enter>
-            <div className="spotlight-frame">
-              <img className="hero-scene" src={launcherCover} alt="" width={1920} height={1080} fetchPriority="high"
-                onError={event=>{const image=event.currentTarget; if(image.src!==featuredGame.image) image.src=featuredGame.image}}/>
+        </header>
+        <section ref={featuredAnimation} className="library-feature" aria-label={t('Jogos em destaque','Featured games')}>
+          <figure className="library-feature-main" data-featured-content>
+            <div className="library-feature-media">
+              <img key={featuredGame.id} src={featuredIndex===0?launcherCover:featuredGame.image} alt="" fetchPriority="high"
+                onError={event=>{
+                  if(event.currentTarget.src!==featuredGame.image) event.currentTarget.src=featuredGame.image
+                  else event.currentTarget.hidden=true
+                }}/>
             </div>
-            <figcaption className="spotlight-body">
-              <div><p className="spotlight-tag">{t('Jogo em destaque','Featured game')}</p><h2>{featuredGame.name}</h2></div>
-              <button className="spotlight-link" onClick={()=>navigate('test',featuredGame)}>{t('Ver requisitos','Check requirements')} <ArrowUpRight size={17} aria-hidden="true"/></button>
+            <figcaption>
+              <p>{featuredGame.genre[language==='pt'?0:1]}{featuredGame.space!==null?' · '+storageLabel(featuredGame.space):''}</p>
+              <h2>{featuredGame.name}</h2>
+              <button className="primary" type="button" onClick={()=>navigate('test',featuredGame)}>{t('Testar este jogo','Check this game')} <ArrowRight size={17}/></button>
             </figcaption>
           </figure>
+          <div className="feature-picker" role="group" aria-label={t('Escolher destaque','Choose a featured game')}>
+            {featuredIds.map((id,index)=>{
+              const item=byId(id)
+              return <button type="button" key={id} aria-pressed={featuredIndex===index} onClick={()=>setFeaturedIndex(index)}>
+                <GameCover game={item}/><span>{item.name}</span><ArrowRight size={16} aria-hidden="true"/>
+              </button>
+            })}
           </div>
         </section>
-        <div className="wrap home-choices" role="group" aria-label={t('Ferramentas do Meu PC em Jogo','Meu PC em Jogo tools')}>
-          <button className="home-choice home-choice-primary" onClick={()=>navigate('test')}>
-            <span className="home-choice-icon"><Activity size={21} aria-hidden="true"/></span>
-            <span><strong>{t('Testar meu PC','Check my PC')}</strong><small>{t('Veja se seu PC atende aos requisitos.','See if your PC meets the requirements.')}</small></span>
-            <ArrowRight size={18} aria-hidden="true"/>
-          </button>
-          <button className="home-choice" onClick={()=>navigate('build')}>
-            <span className="home-choice-icon"><Cpu size={21} aria-hidden="true"/></span>
-            <span><strong>{t('Montar um PC','Build a PC')}</strong><small>{t('Escolha peças que funcionam juntas.','Choose parts that work together.')}</small></span>
-            <ArrowRight size={18} aria-hidden="true"/>
-          </button>
-          <button className="home-choice" onClick={()=>navigate('compare')}>
-            <span className="home-choice-icon"><ArrowLeftRight size={21} aria-hidden="true"/></span>
-            <span><strong>{t('Comparar peças','Compare hardware')}</strong><small>{t('Veja a diferença entre duas CPUs ou GPUs.','See how two CPUs or GPUs differ.')}</small></span>
-            <ArrowRight size={18} aria-hidden="true"/>
-          </button>
+        <div className="demo-strip">
+          <div><strong>{t('Ainda não sabe o nome das suas peças?','Not sure which parts you have?')}</strong><p>{t('Veja como funciona com uma configuração pronta.','See how the test works with a prefilled configuration.')}</p></div>
+          <button type="button" className="secondary" onClick={()=>navigate('test',defaultGame,exampleCheckPC,true)}><Play size={16}/>{t('Testar com um PC de exemplo','Try an example PC')}</button>
         </div>
-        <section id="catalog" className="wrap section catalog" aria-labelledby="catalog-title">
+        <section id="catalog" className="section catalog" aria-labelledby="catalog-title">
           <div className="section-head"><h2 id="catalog-title">{t('Catálogo de jogos','Game catalog')}</h2><a className="external" href={steamRanking} target="_blank" rel="noreferrer">{t('Ranking ao vivo na Steam','Live Steam ranking')} <ArrowUpRight size={15}/></a></div>
-          <div className="catalog-filter-surface">
-          <CatalogControls t={t} query={homeQuery} setQuery={setHomeQuery} filter={homeFilter} setFilter={setHomeFilter}
-            steamLabel={t('Mais jogados · 09/12/2026','Most played · Dec 9, 2026')}/>
+          <div className="catalog-workspace">
+          <aside className="catalog-filter-surface" aria-label={t('Filtros do catálogo','Catalog filters')}>
+            <h3>{t('Filtrar jogos','Filter games')}</h3>
+            <CatalogControls t={t} query={homeQuery} setQuery={setHomeQuery} filter={homeFilter} setFilter={setHomeFilter}
+              steamLabel={t('Mais jogados · 09/12/2026','Most played · Dec 9, 2026')}/>
+          </aside>
+          <div className="min-w-0">
+          <div className="catalog-toolbar">
+            <p className="catalog-note" aria-live="polite">{homeGames.length} {homeGames.length===1?t('jogo','game'):t('jogos','games')}</p>
+            <div className="switch" role="group" aria-label={t('Visualização do catálogo','Catalog view')}>
+              <button type="button" aria-pressed={catalogLayout==='covers'} onClick={()=>setCatalogLayout('covers')}><LayoutGrid size={15}/>{t('Capas','Covers')}</button>
+              <button type="button" aria-pressed={catalogLayout==='list'} onClick={()=>setCatalogLayout('list')}><List size={15}/>{t('Lista','List')}</button>
+            </div>
           </div>
-          <p className="catalog-note" aria-live="polite">{homeGames.length} {homeGames.length===1?t('jogo','game'):t('jogos','games')}</p>
-          <div className="game-grid">{homeGames.map(item=><article className="game-card" key={item.id}>
+          <div className={'game-grid catalog-'+catalogLayout}>{homeGames.map(item=><article className="game-card" key={item.id}>
             <button className="card-link" onClick={()=>navigate('test',item)}><div className="card-image"><GameCover game={item}/>{item.steamRank&&<span className="rank">#{item.steamRank}</span>}</div>
               <div className="game-info"><div><span>{item.genre[language==='pt'?0:1]}{item.free?' · '+t('Gratuito','Free to play'):''}</span><strong>{item.name}</strong></div><ArrowUpRight size={19}/></div></button>
             <Favorite t={t} name={item.name} active={favorites.includes(item.id)} toggle={()=>toggleFavorite(item.id)}/>
           </article>)}</div>
           {!homeGames.length&&<p className="empty"><Search size={20}/>{t('Nenhum jogo encontrado com esses filtros.','No games match these filters.')}</p>}
+          </div>
+          </div>
         </section>
       </>}
       {screen==='test'&&<>
         <PageTitle t={t} screen="test"/>
-        <div className="test-workspace">
+        <div className="test-workspace test-console">
           <form className="panel pc-panel" onSubmit={showResult} data-page-enter>
+            <div className="row g-0">
+            <div className="col-12 col-lg-4 test-game-form">
             <div className="panel-title"><span className="step-index">1</span><h2>{t('Escolha o jogo','Choose a game')}</h2></div>
             <PartPicker t={t} id="test-game" label={t('Jogo','Game')} icon={<Gamepad2 size={15}/>} placeholder={t('Buscar jogo pelo nome','Search by game name')}
               options={gameNames} value={game.name} onChange={chooseGame} gamePicker/>
-            <div className="panel-divider"/>
+            <div className="test-game-preview"><GameCover game={game}/></div>
+            {!inspectionPC&&<button type="button" className="text-button test-example" onClick={()=>navigate('test',game,exampleCheckPC,true)}><Play size={14}/>{t('Testar com um exemplo','Try an example')}</button>}
+            </div>
+            <div className="col-12 col-lg-8 test-parts-form">
             <div className="panel-title"><span className="step-index">2</span><h2>{t('Informe as peças','Enter your parts')}</h2></div>
             {inspectionPC&&<p className="test-context"><strong>{inspectionKind==='example'?t('PC de exemplo','Example PC'):inspectionKind==='shared'?t('PC de um link','PC from a shared link'):t('Sua montagem','Your build')}</strong>
               <button type="button" className="text-button" onClick={()=>{setInspectionPC(null);setCheck(null);setShowErrors(false);setComparison(null)}}>{t('Usar meu PC','Use my PC')}</button></p>}
@@ -434,7 +472,6 @@ export default function App() {
             </Select>}
             {showErrors&&!readyToTest&&<p className="test-error" id="test-parts-error" role="alert">{t('Selecione as peças que faltam: ','Select the missing parts: ')}{missingParts(activePC).map(part=>partLabels(t)[part]).join(' · ')}.</p>}
             <PartsFields t={t} pc={activePC} onChange={inspectionPC?pc=>{setInspectionPC(pc);setComparison(null)}:updateTest} testForm showErrors={showErrors}/>
-            <button className="primary see-result" type="submit">{t('Ver resultado','See result')} <ArrowRight size={16}/></button>
             {!inspectionPC&&<details className="quick-details pc-profile-controls">
               <summary><Bookmark size={16}/><span>{activeProfile?t('Editar PC salvo','Edit saved PC'):t('Salvar meu PC','Save my PC')}</span></summary>
               <div className="target-options-body">
@@ -452,9 +489,11 @@ export default function App() {
                 {profileNotice&&<p className="subtle" role="status">{profileNotice}</p>}
               </div>
             </details>}
-            {!inspectionPC&&<button type="button" className="text-button test-example" onClick={()=>navigate('test',game,exampleCheckPC,true)}><Play size={14}/>{t('Testar com um exemplo','Try an example')}</button>}
+            </div>
+            </div>
+            <div className="test-form-actions"><button className="primary see-result" type="submit">{t('Ver resultado','See result')} <ArrowRight size={16}/></button></div>
           </form>
-          <ResultPanel t={t} game={game} pc={activePC} target={target} setTarget={changeTestTarget} resultRun={resultRun}
+          <ResultPanel key={game.id} t={t} game={game} pc={activePC} target={target} setTarget={changeTestTarget} resultRun={resultRun}
             tryTarget={next=>{changeTestTarget(next);focusResult()}} favorite={favorites.includes(game.id)} toggleFavorite={()=>toggleFavorite(game.id)} openCompare={candidate=>{
               setComparison({candidate})
               requestAnimationFrame(()=>{const section=document.getElementById('comparison');section?.focus({preventScroll:true});section?.scrollIntoView({block:'start'})})

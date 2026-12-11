@@ -243,6 +243,7 @@ export function BuildWizard({t,build,update,children,onExample,game,target,onGam
       <p>{optionalStep?t('Detalhes opcionais','Optional details'):t('Peças principais','Main parts')} <strong>{optionalStep?(index-core+1)+'/'+(review-core):essentialsComplete+'/'+core}</strong></p>
       {essentialsComplete===core&&index<review&&<button type="button" className="text-button" onClick={()=>move(review)}>{t('Ir para a revisão','Go to review')}<ArrowRight size={15}/></button>}
     </div>
+    <div className="wizard-board">
     <ol className="wizard-steps" aria-label={t('Etapas da montagem','Build steps')}>
       {steps.map((entry,n)=>{
         if(optionalStep ? n<core : n>=core&&n<review) return null
@@ -331,6 +332,7 @@ export function BuildWizard({t,build,update,children,onExample,game,target,onGam
         </li>)}</ol>
         <button className="text-button" type="button" onClick={onExample}>{t('Carregar montagem de exemplo','Load an example build')}</button>
       </aside>
+    </div>
     </div>
     <footer className="wizard-actions">
       <p>{index<core?(selected?t('Peça selecionada.','Part selected.'):t('Escolha uma peça para avançar.','Select a part to continue.')):index===review?t('Montagem pronta para revisar.','Build ready for review.'):t('Esta etapa é opcional.','This step is optional.')}</p>
