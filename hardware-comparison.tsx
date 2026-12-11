@@ -98,7 +98,7 @@ export default function HardwareComparison({t}: {t:Translate}) {
     catch{setShowLink(true)}
   }
   return <div className="hardware-comparison">
-    <header className="screen-intro" data-page-enter>
+    <header className="screen-intro arena-grid" data-page-enter>
       <h1>{t('Comparar peças','Compare hardware')}</h1>
       <p>{t('Escolha dois processadores ou duas placas de vídeo para comparar as especificações e os índices disponíveis.','Choose two processors or graphics cards to compare available specifications and performance indices.')}</p>
     </header>

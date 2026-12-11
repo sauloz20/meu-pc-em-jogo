@@ -1,0 +1,156 @@
+:root { background: #0b102a; color: #fafaff; color-scheme: dark; }
+
+.arena-site {
+  --heading: "Source Sans 3", system-ui, sans-serif;
+  --poster-font: "Chivo", "Arial Black", system-ui, sans-serif;
+  --text: #fafaff;
+  --muted: #b9c5e6;
+  --ink: #0b102a;
+  --panel: #141d45;
+  --surface: #101836;
+  --raised: #222f62;
+  --border: #45537f;
+  --input-border: #6777a8;
+  --lime: #e3ff6f;
+  --blue: #7feaff;
+  --green: #bcf5a1;
+  --amber: #ffd290;
+  --warn-bg: #30233e;
+  --danger: #ffb0a2;
+  --forest: #172562;
+  --forest-deep: #101750;
+  --forest-line: #4a5ca3;
+  --hero-text: #fafaff;
+  --hero-muted: #ccd8ff;
+  --signal: #e3ff6f;
+  --content-width: min(1320px, calc(100% - 88px));
+  display: block;
+}
+
+.arena-site > main.wrap, .arena-site .footer { width: var(--content-width); }
+.arena-site.screen-home > main.wrap { width: 100%; }
+.arena-site.screen-home > main > :not(.arena-hero) { width: var(--content-width); margin-inline: auto; }
+.arena-site .workspace-rail {
+  height: auto; position: relative; overflow: visible;
+  background: #101750; border-bottom: 1px solid #5266b5;
+}
+.arena-site .workspace-rail .top {
+  width: var(--content-width); margin-inline: auto; min-height: 65px;
+  flex-flow: row wrap; align-items: center; justify-content: space-between; padding: 7px 0; gap: 14px;
+}
+.arena-site .workspace-rail .brand {
+  flex-direction: row; align-items: baseline; gap: 5px; padding: 0;
+  font: italic 900 21px/1 var(--poster-font); letter-spacing: -.08em; white-space: nowrap;
+}
+.arena-site .workspace-rail .brand span:last-child { color: var(--signal); margin: 0; font-size: inherit; }
+.arena-site .workspace-rail nav { flex-direction: row; align-self: auto; width: auto; border: 0; order: 0; gap: 10px; }
+.arena-site .workspace-rail nav button { border: 0; border-bottom: 2px solid transparent; min-height: 42px; font: 500 12px/1.2 var(--micro); white-space: nowrap; }
+.arena-site .workspace-rail nav button[aria-current] { border-bottom-color: var(--signal); }
+.arena-site .workspace-rail .language { align-self: center; color: var(--text); border: 1px solid var(--forest-line); min-height: 36px; margin: 0; font-family: var(--micro); }
+.arena-site .site-footer { background: var(--forest-deep); }
+.arena-site :where(button,a,input,select,summary):focus-visible { outline-color: var(--signal); }
+
+.arena-grid {
+  background-color: #172784;
+  background-image: linear-gradient(to right, #819dff33 1px, transparent 1px), linear-gradient(to bottom, #819dff33 1px, transparent 1px);
+  background-size: 46px 46px;
+  background-position: 50% 50%;
+}
+.arena-hero {
+  display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; align-content: center; text-align: center;
+  min-height: clamp(480px, 71svh, 720px); padding: clamp(44px,6vw,92px) 22px;
+  border-bottom: 1px solid #5369c3;
+}
+.arena-wordmark {
+  display: grid; gap: .09em; margin: 0 auto;
+  font: italic 900 clamp(56px, 13.2vw, 172px)/.79 var(--poster-font);
+  text-transform: uppercase; letter-spacing: -.085em; padding-inline: .12em .18em;
+}
+.arena-wordmark span {
+  color: #f7fdff;
+  -webkit-text-stroke: .015em #0b102a;
+  paint-order: stroke fill;
+  text-shadow: .016em .02em #0b102a, .025em .035em #0b102a, .035em .05em #0b102a, .042em .066em #0b102a, .054em .083em #60dcfc;
+}
+.arena-wordmark span:last-child {
+  color: #ddff68;
+  text-shadow: .016em .02em #0b102a, .025em .035em #0b102a, .035em .05em #0b102a, .042em .066em #0b102a, .054em .083em #94bc39;
+}
+.arena-hero > p { margin: 26px 0 16px; font: 700 clamp(19px,3vw,29px)/1.1 var(--heading); color: var(--hero-text); }
+.arena-site .arena-hero .hero-search {
+  width: min(100%, 530px); max-width: none;
+  background: #101750; border-color: #8ca5ff; color: var(--hero-muted);
+  padding: 5px 5px 5px 12px; gap: 10px;
+}
+.arena-site .arena-hero .hero-search input { flex: 1; width: auto; min-width: 0; color: #fff; }
+.arena-site .arena-hero .hero-search input::placeholder { color: #c2cdf3; }
+.arena-site .arena-action { background: #fff; border: 0; color: #141d46; font: 500 12px/1.2 var(--micro); white-space: nowrap; min-height: 43px; }
+.arena-action::before { content: "["; }
+.arena-action::after { content: "]"; }
+.arena-site .arena-action:hover { background: var(--signal); }
+.arena-hero-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; }
+.arena-hero-links button { background: transparent; border: 0; min-height: 42px; color: #f4f7ff; display: inline-flex; align-items: center; gap: 5px; padding: 4px 0; font-size: 15px; }
+.arena-hero-links button:hover { text-decoration: underline; text-underline-offset: 4px; color: var(--signal); }
+
+.arena-site .library-feature { margin-block: 38px 34px; }
+.arena-section-heading, .arena-site .catalog .section-head h2 {
+  color: var(--text); font: italic 900 clamp(25px,4vw,44px)/1 var(--poster-font);
+  letter-spacing: -.065em; text-transform: uppercase; margin: 0 0 14px;
+}
+.arena-site .library-feature-media { aspect-ratio: 3.3; }
+.arena-site .library-feature-main figcaption { background: transparent; }
+.arena-site .library-feature-main figcaption h3 { margin: 0; font: 700 clamp(23px,3.5vw,36px)/1.05 var(--heading); }
+.arena-site .feature-picker button { color: var(--muted); }
+.arena-site .feature-picker button[aria-pressed=true] { color: var(--signal); }
+.arena-site .catalog-filter-surface h3, .arena-site .game-info strong { font-family: var(--heading); }
+.arena-site .game-card .rank { color: var(--signal); }
+.arena-site .catalog .section-head h2 { margin-bottom: 0; }
+.arena-site .game-card > .favorite { background: var(--ink); }
+
+.arena-site .game-masthead, .arena-site .screen-intro.arena-grid {
+  padding: clamp(17px, 3.7vw, 42px); border: 1px solid #4f62ac; margin-top: 28px;
+}
+.arena-site :is(.game-masthead h1, .screen-intro.arena-grid h1) {
+  font: italic 900 clamp(32px,6.6vw,90px)/.95 var(--poster-font);
+  letter-spacing: -.065em; color: var(--hero-text);
+  text-shadow: .025em .04em #0b102a, .04em .057em #0b102a;
+}
+.arena-site .game-masthead .section-label, .arena-site .screen-intro.arena-grid p { color: #e3ff6f; }
+.arena-site .game-masthead .section-label span, .arena-site .screen-intro.arena-grid > p:last-child { color: var(--hero-muted); }
+.arena-site .verdict { border-left-color: #7feaff; }
+.arena-site .verdict.aligned { border-left-color: var(--green); }
+.arena-site .verdict:is(.minimumGap, .targetGap) { border-left-color: var(--amber); }
+.arena-site .verdict, .arena-site .verdict:is(.aligned,.minimumGap,.targetGap) { background: transparent; }
+.arena-site .primary { color: #101632; }
+.arena-site .primary:not(.arena-action):hover { background: #f0ffa8; color: #101632; }
+.arena-site :is(.secondary,.filter-list button,.switch button,.icon-button,.quick-details) { color: var(--text); }
+.arena-site :is(.filter-list,.switch) button[aria-pressed=true] { color: var(--signal); }
+.arena-site .favorite[aria-pressed=true] { color: var(--text); }
+.arena-site .wizard-actions { background: var(--panel); box-shadow: none; }
+.arena-site .wizard-actions .primary { color: #101632; }
+.arena-site .fit { background: var(--raised); color: var(--text); }
+.arena-site .fit:is(.aligned,.recommended,.minimum) { background: #193c35; color: var(--green); }
+.arena-site .fit.below { background: var(--warn-bg); color: var(--amber); }
+.arena-site .upgrade-callout :is(p,li) { color: var(--amber); }
+.arena-site .requirement-comparison .requirements-head, .arena-site .hardware-results .table-wrap thead { border-color: var(--border); }
+.arena-site .hardware-results .table-wrap thead { color: var(--text); }
+
+@media (max-width: 860px) {
+  .arena-site { --content-width: calc(100% - 32px); }
+  .arena-site .workspace-rail .top { gap: 4px; padding-bottom: 0; }
+  .arena-site .workspace-rail nav { order: 3; width: 100%; gap: 4px; border-top: 1px solid var(--forest-line); }
+  .arena-site .workspace-rail nav button { white-space: normal; }
+}
+@media (max-width: 460px) {
+  .arena-hero { min-height: 430px; padding-inline: 15px; }
+  .arena-wordmark { font-size: clamp(48px,14.9vw,68px); }
+  .arena-site .arena-hero .hero-search > svg { display: none; }
+  .arena-site .arena-action { padding-inline: 7px; gap: 3px; font-size: 11px; }
+  .arena-hero-links { column-gap: 12px; }
+  .arena-hero-links button { font-size: 13px; }
+  .arena-site .library-feature-media { aspect-ratio: 1.85; }
+  .arena-site .game-masthead { align-items: start; }
+}
+@media print {
+  .arena-site:has(.shopping-sheet[open]) { --text: #111; --muted: #333; }
+}

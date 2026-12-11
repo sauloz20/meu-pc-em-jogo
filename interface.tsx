@@ -20,6 +20,7 @@ import './visual-system.css'
 import './design.css'
 import './workbench.css'
 import './editorial.css'
+import './arena.css'
 
 const HardwareComparison=lazy(()=>import('./hardware-comparison'))
 const RequirementsPanel=lazy(()=>import('./requirements-panel'))
@@ -361,7 +362,7 @@ export default function App() {
     .filter(({fit})=>buildMatch==='all'||(buildMatch==='playable'&&['aligned','recommended','minimum'].includes(fit))||fit===buildMatch)
     .sort((a,b)=>buildSort==='fit'?order.indexOf(a.fit)-order.indexOf(b.fit):buildSort==='name'?a.item.name.localeCompare(b.item.name):0)
 
-  return <div className={'site-shell workbench screen-'+screen}>
+  return <div className={'site-shell workbench arena-site screen-'+screen}>
     <header className="header workspace-rail"><div className="top">
       <a className="brand" href="./" aria-label="Meu PC em Jogo" onClick={event=>{event.preventDefault();navigate('home')}}><span>Meu PC</span><span>em Jogo</span></a>
       <nav aria-label={t('Navegação principal','Main navigation')}><button aria-current={screen==='home'?'page':undefined} onClick={()=>navigate('home')}>{t('Biblioteca','Library')}</button><button aria-current={screen==='test'?'page':undefined} onClick={()=>navigate('test')}>{t('Testar PC','Check PC')}</button><button aria-current={screen==='build'?'page':undefined} onClick={()=>navigate('build')}>{t('Montar PC','Build PC')}</button><button aria-current={screen==='compare'?'page':undefined} onClick={()=>navigate('compare')}>{t('Comparar peças','Compare hardware')}</button></nav>
@@ -371,23 +372,26 @@ export default function App() {
     <main className="wrap" ref={screenAnimation}>
       {screen==='compare'&&<Suspense fallback={<p className="screen-intro" role="status">{t('Carregando o comparador…','Loading hardware comparison…')}</p>}><HardwareComparison t={t}/></Suspense>}
       {screen==='home'&&<>
-        <header className="library-heading" data-page-enter>
-          <div>
-            <h1>{t('Biblioteca de jogos','Game library')}</h1>
-            <p>{t('Encontre um jogo e veja o que ele exige do seu PC.','Find a game and see what it requires from your PC.')}</p>
+        <header className="arena-hero arena-grid" aria-labelledby="arena-title">
+          <h1 id="arena-title" className="arena-wordmark"><span data-page-enter>Meu PC</span>{' '}<span data-page-enter>em Jogo</span></h1>
+          <p data-page-enter>{t('Seu PC roda esse jogo?','Can your PC run this game?')}</p>
+          <form className="hero-search input-search" data-page-enter onSubmit={event=>{
+            event.preventDefault()
+            if(homeQuery.trim()&&homeGames.length===1) navigate('test',homeGames[0])
+            else goCatalog()
+          }}>
+            <Search size={19} aria-hidden="true"/><input type="search" aria-label={t('Pesquisar jogo na página inicial','Search for a game from home')}
+              placeholder={t('Ex.: Elden Ring ou Forza','E.g. Elden Ring or Forza')} value={homeQuery}
+              onChange={event=>{setHomeQuery(event.target.value);setHomeFilter('all')}}/>
+            <button type="submit" className="primary arena-action" aria-label={t('Buscar jogo','Find game')}>{t('Buscar jogo','Find game')}</button>
+          </form>
+          <div className="arena-hero-links">
+            <button type="button" onClick={goCatalog}>{t('Explorar os jogos','Explore games')} <ArrowDown size={15} aria-hidden="true"/></button>
+            <button type="button" onClick={()=>navigate('test',defaultGame,exampleCheckPC,true)}>{t('Testar com um PC de exemplo','Try an example PC')} <ArrowRight size={15} aria-hidden="true"/></button>
           </div>
-            <form className="hero-search input-search" onSubmit={event=>{
-              event.preventDefault()
-              if(homeQuery.trim()&&homeGames.length===1) navigate('test',homeGames[0])
-              else goCatalog()
-            }}>
-              <Search size={19} aria-hidden="true"/><input type="search" aria-label={t('Pesquisar jogo na página inicial','Search for a game from home')}
-                placeholder={t('Ex.: GTA V ou Forza','E.g. GTA V or Forza')} value={homeQuery}
-                onChange={event=>{setHomeQuery(event.target.value);setHomeFilter('all')}}/>
-              <button type="submit" className="primary">{t('Buscar jogo','Find game')} <ArrowRight size={16} aria-hidden="true"/></button>
-            </form>
         </header>
         <section ref={featuredAnimation} className="library-feature" aria-label={t('Jogos em destaque','Featured games')}>
+          <h2 className="arena-section-heading">{t('Em destaque','Featured')}</h2>
           <figure className="library-feature-main" data-featured-content>
             <div className="library-feature-media">
               <img key={featuredGame.id} src={featuredIndex===0?launcherCover:featuredGame.image} alt="" fetchPriority="high"
@@ -398,7 +402,7 @@ export default function App() {
             </div>
             <figcaption>
               <p>{featuredGame.genre[language==='pt'?0:1]}{featuredGame.space!==null?' · '+storageLabel(featuredGame.space):''}</p>
-              <h2>{featuredGame.name}</h2>
+              <h3>{featuredGame.name}</h3>
               <button className="primary" type="button" onClick={()=>navigate('test',featuredGame)}>{t('Testar este jogo','Check this game')} <ArrowRight size={17}/></button>
             </figcaption>
           </figure>
@@ -411,10 +415,6 @@ export default function App() {
             })}
           </div>
         </section>
-        <div className="demo-strip">
-          <div><strong>{t('Ainda não sabe o nome das suas peças?','Not sure which parts you have?')}</strong><p>{t('Veja como funciona com uma configuração pronta.','See how the test works with a prefilled configuration.')}</p></div>
-          <button type="button" className="secondary" onClick={()=>navigate('test',defaultGame,exampleCheckPC,true)}><Play size={16}/>{t('Testar com um PC de exemplo','Try an example PC')}</button>
-        </div>
         <section id="catalog" className="section catalog" aria-labelledby="catalog-title">
           <div className="section-head"><h2 id="catalog-title">{t('Catálogo de jogos','Game catalog')}</h2><a className="external" href={steamRanking} target="_blank" rel="noreferrer">{t('Ranking ao vivo na Steam','Live Steam ranking')} <ArrowUpRight size={15}/></a></div>
           <div className="catalog-workspace">
@@ -442,7 +442,7 @@ export default function App() {
         </section>
       </>}
       {screen==='test'&&<>
-        <header className="game-masthead" data-page-enter>
+        <header className="game-masthead arena-grid" data-page-enter>
           <div>
             <p className="section-label">{t('Teste de compatibilidade','Compatibility test')} <span>{game.genre[language==='pt'?0:1]}{game.space!==null?' / '+storageLabel(game.space):''}</span></p>
             <h1>{game.name}</h1>
@@ -500,7 +500,7 @@ export default function App() {
           candidate={comparison.candidate} onClose={()=>setComparison(null)}/>}
       </>}
       {screen==='build'&&<>
-        <header className="screen-intro" data-page-enter><h1>{t('Montar um PC','Build a PC')}</h1>
+        <header className="screen-intro arena-grid" data-page-enter><h1>{t('Montar um PC','Build a PC')}</h1>
           <p>{t('Escolha as peças e confira a compatibilidade antes de testar nos seus jogos.','Choose your parts and check compatibility before testing them against your games.')}</p>
         </header>
         <div className="build-paths build-mode" role="group" aria-label={t('Como você quer montar?','How do you want to build?')}>
