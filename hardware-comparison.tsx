@@ -94,11 +94,13 @@ export default function HardwareComparison({t}: {t:Translate}) {
       <h1>{t('Comparar peças','Compare hardware')}</h1>
       <p>{t('Escolha dois processadores ou duas placas de vídeo para comparar as especificações e os índices disponíveis.','Choose two processors or graphics cards to compare available specifications and performance indices.')}</p>
     </header>
-    <div role="group" aria-label={t('Tipo de peça','Hardware type')} className="build-paths">
+    <div className={ready?'hardware-workspace has-results':'hardware-workspace'}>
+    <section className="panel hardware-select" aria-labelledby="hardware-select-title">
+      <h2 id="hardware-select-title">{t('Peças da comparação','Parts to compare')}</h2>
+      <div role="group" aria-label={t('Tipo de peça','Hardware type')} className="build-paths">
       <button className="secondary" type="button" aria-pressed={cpu} onClick={()=>switchCategory('cpu')}><Cpu size={16}/>{t('Processadores','Processors')}</button>
       <button className="secondary" type="button" aria-pressed={!cpu} onClick={()=>switchCategory('gpu')}><Layers3 size={16}/>{t('Placas de vídeo','Graphics cards')}</button>
-    </div>
-    <section className="panel hardware-select">
+      </div>
       <div className="hardware-select-grid">
         {(['left','right'] as const).map((side,index)=><PartPicker key={category+side} t={t} label={t(cpu?'Processador':'Placa de vídeo',cpu?'Processor':'Graphics card')+' '+(index===0?'A':'B')}
           icon={<Icon size={16}/>} placeholder={t('Buscar por nome ou modelo','Search by name or model')} options={modelLists[category]}
@@ -149,6 +151,7 @@ export default function HardwareComparison({t}: {t:Translate}) {
         })}
       </section>
     </div>}
+    </div>
     <div className="hardware-sources subtle">
       <span>{t('Fontes','Sources')}</span>
       <a className="external" href="https://calculatebottleneck.com/dataset" target="_blank" rel="noreferrer">CalculateBottleneck v2.4 <ArrowUpRight size={13}/></a>

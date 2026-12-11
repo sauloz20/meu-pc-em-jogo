@@ -15,6 +15,7 @@ import { CompareBuilds, ShoppingSheet, type SavedBuild } from './build-extras'
 import { optionsForGame } from './plans'
 import { useEntrance } from './entrance'
 import './style.css'
+import './visual-system.css'
 import './design.css'
 
 const HardwareComparison=lazy(()=>import('./hardware-comparison'))
@@ -22,20 +23,21 @@ const RequirementsPanel=lazy(()=>import('./requirements-panel'))
 type Language = 'pt'|'en'
 const exampleBuild:Build={...emptyBuild,...examplePC,boardId:'a520m-a-pro',kitId:'DDR4-2x8'}
 const exampleCheckPC:PC={cpu:'Intel Core i5-8400',gpu:'GTX 1650',ram:16,drive:'ssd'}
-const launcherCover = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/9c8b8fd6ebb2c84a1c38541369e6c05db7f1fbe0/ss_9c8b8fd6ebb2c84a1c38541369e6c05db7f1fbe0.1920x1080.jpg?t=1793054556'
+const launcherCover = 'https://image.api.playstation.com/vulcan/ap/rnd/202601/1616/72ef69676c4b28b923f29039a41c28248a2c8a700ec7599f.jpg'
 const order: CatalogStatus[] = ['aligned','recommended','minimum','unknown','below','incomplete']
 const checkKey = (game:Game, pc:PC, target:Target) => JSON.stringify([game.id,pc.cpu,pc.gpu,pc.ram,pc.drive,target.resolution,target.quality,target.fps])
 const byId = (id:string) => games.find(game=>game.id===id) ?? defaultGame
+const featuredGame = byId('forza-horizon-6')
 const gameNames = games.map(game=>game.name)
 const viewportScroll = () => window.scrollTo({top:0,behavior:'auto'})
 const matches = (name:string, query:string) => name.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').includes(query.trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,''))
 
 function PageTitle({t,screen}: {t:Translate;screen:'test'|'build'}) {
   const test = screen==='test'
-  return <div className="screen-intro" data-page-enter><p className="kicker">{test?<Activity size={16}/>:<Cpu size={16}/>} {test?t('TESTAR MEU PC','CHECK MY PC'):t('MONTAR UM PC','PC BUILDER')}</p>
+  return <header className="screen-intro" data-page-enter><p className="kicker">{test?<Activity size={16}/>:<Cpu size={16}/>} {test?t('TESTAR MEU PC','CHECK MY PC'):t('MONTAR UM PC','PC BUILDER')}</p>
     <h1>{test?t('Seu PC roda esse jogo?','Can your PC run this game?'):t('Monte um PC para os seus jogos','Build a PC for your games')}</h1>
     <p>{test?t('Escolha um jogo, informe as peças e confira como seu PC deve rodá-lo.','Choose a game, enter your parts, and see how your PC should run it.'):t('Escolha uma peça por vez. Na revisão, teste a montagem em um jogo.','Choose one part at a time. On the review screen, check the build against a game.')}</p>
-  </div>
+  </header>
 }
 
 function ShareButton({t,screen,game,target,pc}: {t:Translate;screen:'test'|'build';game:Game;target:Target;pc:PC|Build}) {
@@ -95,10 +97,10 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
     alternative?t('Seu PC atende a um perfil mais leve','Your PC meets a lighter profile'):titles[fit]
 
   return <section className="analysis-panel panel" id="pc-result" aria-labelledby="result-step" tabIndex={-1}>
-    <div className="analysis-game"><GameCover game={game}/><div><span>{game.genre[t('pt','en')==='pt'?0:1]}{game.space!==null?' · '+storageLabel(game.space):''}</span><h2>{game.name}</h2></div><Favorite t={t} name={game.name} active={favorite} toggle={toggleFavorite}/></div>
+    <header className="analysis-game"><GameCover game={game}/><div><span>{game.genre[t('pt','en')==='pt'?0:1]}{game.space!==null?' · '+storageLabel(game.space):''}</span><h2>{game.name}</h2></div><Favorite t={t} name={game.name} active={favorite} toggle={toggleFavorite}/></header>
     <div className="analysis-content">
       <h3 className="step-heading" id="result-step"><span className="step-index">3</span>{t('Veja o resultado','See your result')}</h3>
-      <div ref={resultAnimation} aria-live="polite">{resultRun===null ? <div className="verdict"><span><CircleHelp size={20}/></span><div>
+      <div className="analysis-overview"><div ref={resultAnimation} aria-live="polite">{resultRun===null ? <div className="verdict"><span><CircleHelp size={20}/></span><div>
         <h4>{complete?t('Pronto para analisar','Ready to check'):titles.incomplete}</h4>
         <p>{complete?t('Clique em Ver resultado para analisar este jogo com as suas peças.','Select See result to check this game with your parts.'):targetMessage}</p>
       </div></div> : <div className={'verdict '+tone} data-verdict>
@@ -121,6 +123,7 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
         }}>{t('Ver configurações do estúdio','See publisher settings')} <ArrowDown size={15}/></button>}
       </div>}
       <TargetOptions t={t} target={target} onChange={setTarget}/>
+      </div>
       <Suspense fallback={<p className="subtle" role="status">{t('Carregando requisitos…','Loading requirements…')}</p>}>
         <RequirementsPanel key={game.id} t={t} game={game} pc={pc} target={target}/>
       </Suspense>
@@ -345,8 +348,8 @@ export default function App() {
 
   return <div className={'site-shell screen-'+screen}>
     <header className="header"><div className="wrap top">
-      <a className="brand" href="./" onClick={event=>{event.preventDefault();navigate('home')}}><span className="logo"><Gamepad2 size={22}/></span>Meu PC <span>em Jogo</span></a>
-      <nav aria-label={t('Navegação principal','Main navigation')}><button onClick={goCatalog}><Gamepad2 size={17}/>{t('Jogos','Games')}</button><button aria-current={screen==='test'?'page':undefined} onClick={()=>navigate('test')}><Activity size={17}/>{t('Testar PC','Check PC')}</button><button aria-current={screen==='build'?'page':undefined} onClick={()=>navigate('build')}><Cpu size={17}/>{t('Montar PC','Build PC')}</button><button aria-current={screen==='compare'?'page':undefined} onClick={()=>navigate('compare')}><ArrowLeftRight size={17}/>{t('Comparar peças','Compare hardware')}</button></nav>
+      <a className="brand" href="./" onClick={event=>{event.preventDefault();navigate('home')}}><span className="logo"><Gamepad2 size={21}/></span><span>Meu PC em Jogo</span></a>
+      <nav aria-label={t('Navegação principal','Main navigation')}><button aria-current={screen==='home'?'page':undefined} onClick={goCatalog}><Gamepad2 size={17}/>{t('Jogos','Games')}</button><button aria-current={screen==='test'?'page':undefined} onClick={()=>navigate('test')}><Activity size={17}/>{t('Testar PC','Check PC')}</button><button aria-current={screen==='build'?'page':undefined} onClick={()=>navigate('build')}><Cpu size={17}/>{t('Montar PC','Build PC')}</button><button aria-current={screen==='compare'?'page':undefined} onClick={()=>navigate('compare')}><ArrowLeftRight size={17}/>{t('Comparar peças','Compare hardware')}</button></nav>
       <button className="language" onClick={()=>{const next=language==='pt'?'en':'pt';setLanguage(next);save('mpj-language',next)}} aria-label={t('Mudar para inglês','Switch to Portuguese')}><Globe2 size={16}/>{language.toUpperCase()}</button>
     </div></header>
 
@@ -354,6 +357,7 @@ export default function App() {
       {screen==='compare'&&<Suspense fallback={<p className="screen-intro" role="status">{t('Carregando o comparador…','Loading hardware comparison…')}</p>}><HardwareComparison t={t}/></Suspense>}
       {screen==='home'&&<>
         <section className="hero" aria-labelledby="home-title">
+          <div className="wrap hero-layout">
           <div className="hero-copy">
             <h1 id="home-title" data-page-enter>{t('Seu PC roda esse jogo?','Can your PC run this game?')}</h1>
             <p className="home-intro">{t('Escolha um jogo e compare os requisitos com as peças do seu PC.','Pick a game and compare its requirements with your PC parts.')}</p>
@@ -369,7 +373,19 @@ export default function App() {
             </form>
             <button className="text-button home-example" onClick={()=>navigate('test',defaultGame,exampleCheckPC,true)}><Play size={15} aria-hidden="true"/>{t('Experimentar com um PC de exemplo','Try with an example PC')}</button>
           </div>
-          <div className="home-choices" role="group" aria-label={t('Ferramentas do Meu PC em Jogo','Meu PC em Jogo tools')}>
+          <figure className="spotlight" data-page-enter>
+            <div className="spotlight-frame">
+              <img className="hero-scene" src={launcherCover} alt="" width={1920} height={1080} fetchPriority="high"
+                onError={event=>{const image=event.currentTarget; if(image.src!==featuredGame.image) image.src=featuredGame.image}}/>
+            </div>
+            <figcaption className="spotlight-body">
+              <div><p className="spotlight-tag">{t('Jogo em destaque','Featured game')}</p><h2>{featuredGame.name}</h2></div>
+              <button className="spotlight-link" onClick={()=>navigate('test',featuredGame)}>{t('Ver requisitos','Check requirements')} <ArrowUpRight size={17} aria-hidden="true"/></button>
+            </figcaption>
+          </figure>
+          </div>
+        </section>
+        <div className="wrap home-choices" role="group" aria-label={t('Ferramentas do Meu PC em Jogo','Meu PC em Jogo tools')}>
           <button className="home-choice home-choice-primary" onClick={()=>navigate('test')}>
             <span className="home-choice-icon"><Activity size={21} aria-hidden="true"/></span>
             <span><strong>{t('Testar meu PC','Check my PC')}</strong><small>{t('Veja se seu PC atende aos requisitos.','See if your PC meets the requirements.')}</small></span>
@@ -385,22 +401,13 @@ export default function App() {
             <span><strong>{t('Comparar peças','Compare hardware')}</strong><small>{t('Veja a diferença entre duas CPUs ou GPUs.','See how two CPUs or GPUs differ.')}</small></span>
             <ArrowRight size={18} aria-hidden="true"/>
           </button>
-          </div>
-          <figure className="spotlight" data-page-enter>
-            <div className="spotlight-frame">
-              <img className="hero-scene" src={launcherCover} alt="" width={1920} height={1080} fetchPriority="high"/>
-              <span className="spotlight-tag"><Gamepad2 size={15} aria-hidden="true"/>{t('Destaque da Steam','Steam spotlight')}</span>
-            </div>
-            <figcaption className="spotlight-body">
-              <h2>Counter-Strike 2</h2>
-              <button className="spotlight-link" onClick={()=>navigate('test',byId('counter-strike-2'))}>{t('Ver requisitos','Check requirements')} <ArrowUpRight size={17} aria-hidden="true"/></button>
-            </figcaption>
-          </figure>
-        </section>
-        <section id="catalog" className="section catalog" aria-labelledby="catalog-title">
-          <div className="section-head"><h2 id="catalog-title">{t('Explore os jogos','Explore the games')}</h2><a className="external" href={steamRanking} target="_blank" rel="noreferrer">{t('Ranking ao vivo na Steam','Live Steam ranking')} <ArrowUpRight size={15}/></a></div>
+        </div>
+        <section id="catalog" className="wrap section catalog" aria-labelledby="catalog-title">
+          <div className="section-head"><h2 id="catalog-title">{t('Catálogo de jogos','Game catalog')}</h2><a className="external" href={steamRanking} target="_blank" rel="noreferrer">{t('Ranking ao vivo na Steam','Live Steam ranking')} <ArrowUpRight size={15}/></a></div>
+          <div className="catalog-filter-surface">
           <CatalogControls t={t} query={homeQuery} setQuery={setHomeQuery} filter={homeFilter} setFilter={setHomeFilter}
             steamLabel={t('Mais jogados · 09/12/2026','Most played · Dec 9, 2026')}/>
+          </div>
           <p className="catalog-note" aria-live="polite">{homeGames.length} {homeGames.length===1?t('jogo','game'):t('jogos','games')}</p>
           <div className="game-grid">{homeGames.map(item=><article className="game-card" key={item.id}>
             <button className="card-link" onClick={()=>navigate('test',item)}><div className="card-image"><GameCover game={item}/>{item.steamRank&&<span className="rank">#{item.steamRank}</span>}</div>
@@ -459,11 +466,10 @@ export default function App() {
       </>}
       {screen==='build'&&<>
         <PageTitle t={t} screen="build"/>
-        <div className="build-paths" role="group" aria-label={t('Como você quer montar?','How do you want to build?')}>
-          <button type="button" className="secondary" aria-pressed={buildPath==='games'} onClick={()=>setBuildPath('games')}>{t('Montar a partir dos meus jogos','Build around my games')}</button>
-          <button type="button" className="secondary" aria-pressed={buildPath==='manual'} onClick={()=>setBuildPath('manual')}>{t('Escolher peça por peça','Choose parts one at a time')}</button>
+        <div className="build-paths build-mode" role="group" aria-label={t('Como você quer montar?','How do you want to build?')}>
+          <button type="button" className="secondary" aria-pressed={buildPath==='games'} onClick={()=>setBuildPath('games')}><Gamepad2 size={22}/><span><strong>{t('Montar a partir dos meus jogos','Build around my games')}</strong><small>{t('Sugestões de peças para começar.','Get parts suggestions to start.')}</small></span></button>
+          <button type="button" className="secondary" aria-pressed={buildPath==='manual'} onClick={()=>setBuildPath('manual')}><Cpu size={22}/><span><strong>{t('Escolher peça por peça','Choose parts one at a time')}</strong><small>{t('Monte com as peças que você escolher.','Build with the parts you choose.')}</small></span></button>
         </div>
-        <p className="subtle build-start-help">{t('Primeiro PC? Comece pelos jogos para ver conjuntos de peças. Se já tem alguma peça em mente, escolha uma por vez.','First PC? Start with your games to see parts lists. If you already have a part in mind, choose one at a time.')}</p>
         <div hidden={buildPath!=='games'}><BuildPlanner t={t} target={target} setTarget={setTarget} apply={(build,game)=>{
           if(game) setGame(game)
           loadBuild(build)
@@ -472,7 +478,6 @@ export default function App() {
         {savedBuilds.length>0&&<details className="panel wizard-saved"><summary>{t('Montagens salvas','Saved builds')}</summary>
           <ul>{savedBuilds.map(item=><li key={item.id}><button className="saved-name" onClick={()=>loadBuild(cleanBuild(item.pc))}>{item.name}</button><button className="icon-button" aria-label={t('Excluir ','Delete ')+item.name} onClick={()=>removeBuild(item.id)}><Trash2 size={15}/></button></li>)}</ul>
         </details>}
-        <CompareBuilds t={t} current={buildPC} saved={savedBuilds.map(item=>({...item,pc:cleanBuild(item.pc)}))} target={target}/>
         <BuildWizard key={wizardRevision} t={t} build={buildPC} update={updateBuild} onExample={()=>loadBuild(exampleBuild)}
           game={game} target={target} onGameChange={setGame} onGamePlan={()=>{
             setBuildPath('games')
@@ -509,17 +514,18 @@ export default function App() {
             </> : <p className="empty build-helper"><Cpu size={19}/>{t('Escolha processador, placa-mãe, RAM e placa de vídeo para ver quais jogos sua montagem atende.','Choose a processor, motherboard, RAM, and graphics card to see which games match your build.')}</p>}
           </section>
         </BuildWizard>
+        <CompareBuilds t={t} current={buildPC} saved={savedBuilds.map(item=>({...item,pc:cleanBuild(item.pc)}))} target={target}/>
         </div>
       </>}
-      <details className="method panel" id="method"><summary><CircleHelp size={18}/>{t('Como a análise funciona','How the analysis works')}<ArrowDown size={15}/></summary><p>{t('Comparamos os modelos de CPU e GPU, a quantidade de RAM e o tipo de disco com as fichas oficiais de Windows. Se a ficha não documentar a meta exata de resolução, qualidade e FPS, ela aparece como sem confirmação. Benchmarks da comunidade são medições publicadas com as condições do teste.','We compare CPU and GPU models, the amount of RAM and drive type against official Windows specs. If the specs do not document the exact resolution, preset and frame rate target, it remains unconfirmed. Community benchmarks are published measurements with their test conditions.')}</p><p>{t('O montador filtra placa-mãe e RAM por plataforma e confere gabinete e fonte com os dados informados. Antes de comprar, confira a versão da BIOS e a ficha do modelo exato.','The builder filters motherboards and RAM by platform and checks the case and PSU from the details you enter. Check the BIOS version and exact model specifications before buying.')}</p></details>
+      <details className="wrap method panel" id="method"><summary><CircleHelp size={18}/>{t('Como a análise funciona','How the analysis works')}<ArrowDown size={15}/></summary><p>{t('Comparamos os modelos de CPU e GPU, a quantidade de RAM e o tipo de disco com as fichas oficiais de Windows. Se a ficha não documentar a meta exata de resolução, qualidade e FPS, ela aparece como sem confirmação. Benchmarks da comunidade são medições publicadas com as condições do teste.','We compare CPU and GPU models, the amount of RAM and drive type against official Windows specs. If the specs do not document the exact resolution, preset and frame rate target, it remains unconfirmed. Community benchmarks are published measurements with their test conditions.')}</p><p>{t('O montador filtra placa-mãe e RAM por plataforma e confere gabinete e fonte com os dados informados. Antes de comprar, confira a versão da BIOS e a ficha do modelo exato.','The builder filters motherboards and RAM by platform and checks the case and PSU from the details you enter. Check the BIOS version and exact model specifications before buying.')}</p></details>
     </main>
-    <footer className="wrap footer">
-      <div><Gamepad2 size={19}/><strong>Meu PC em Jogo</strong></div>
+    <footer className="site-footer"><div className="wrap footer">
+      <div className="footer-brand"><Gamepad2 size={20}/><strong>Meu PC em Jogo</strong></div>
       <p>{t('Configurações e favoritos salvos neste navegador.','Setups and favorites are saved in this browser.')}</p>
-      {screen==='home'&&<a href="https://github.com/sauloz20" target="_blank" rel="noreferrer">
+      <a href="https://github.com/sauloz20" target="_blank" rel="noreferrer">
         <span>{t('Desenvolvido por','Developed by')} <strong>sauloz20</strong></span> <ArrowUpRight size={14} aria-hidden="true"/>
-      </a>}
+      </a>
       <a href="https://github.com/sauloz20/meu-pc-em-jogo" target="_blank" rel="noreferrer">{t('Código no GitHub','Source code on GitHub')} <ArrowUpRight size={14} aria-hidden="true"/></a>
-    </footer>
+    </div></footer>
   </div>
 }
