@@ -123,6 +123,7 @@
 .arena-site .verdict, .arena-site .verdict:is(.aligned,.minimumGap,.targetGap) { background: transparent; }
 .arena-site .primary { color: #101632; }
 .arena-site .primary:not(.arena-action):hover { background: #f0ffa8; color: #101632; }
+.arena-site .library-feature-main .primary, .arena-site .library-feature-main .primary:hover { background: transparent; color: var(--signal); }
 .arena-site :is(.secondary,.filter-list button,.switch button,.icon-button,.quick-details) { color: var(--text); }
 .arena-site :is(.filter-list,.switch) button[aria-pressed=true] { color: var(--signal); }
 .arena-site .favorite[aria-pressed=true] { color: var(--text); }
