@@ -38,33 +38,33 @@ const gpuOptions = Object.keys(GPUs).sort()
 
 export const missingParts = (pc:PC) => (['cpu','gpu','ram'] as const).filter(part=>!pc[part])
 
-export function PartsFields({t,pc,onChange,testForm=false,showErrors=false}: {
-  t:Translate;pc:PC;onChange:(pc:PC)=>void;testForm?:boolean;showErrors?:boolean
+export function PartsFields({t,pc,onChange,testForm=false,showErrors=false,only=['cpu','gpu','ram','drive']}: {
+  t:Translate;pc:PC;onChange:(pc:PC)=>void;testForm?:boolean;showErrors?:boolean;only?:Part[]
 }) {
   const field = (part:Part) => ({id:testForm?'test-'+part:undefined,error:showErrors&&!pc[part]&&part!=='drive'?'test-parts-error':undefined})
   const taskManager = t('No Windows, pressione Ctrl + Shift + Esc. Na aba Desempenho, ', 'On Windows, press Ctrl + Shift + Esc. In the Performance tab, ')
   const ramLabel = t('Memória RAM','RAM')
   const driveLabel = t('Disco','Drive')
   return <div className={'parts-fields'+(testForm?' test-parts':'')}>
-    <PartPicker {...field('cpu')} t={t} icon={<Cpu size={15}/>} label={t('Processador','Processor')} options={cpuOptions}
+    {only.includes('cpu')&&<PartPicker {...field('cpu')} t={t} icon={<Cpu size={15}/>} label={t('Processador','Processor')} options={cpuOptions}
       badge={option=>cpuInfo(option).kind==='mobile'?t('Notebook','Laptop'):''}
       help={testForm?taskManager+t('selecione CPU e copie o modelo exibido no topo.','select CPU and check the model shown at the top.'):undefined}
-      placeholder={t('Ex.: Ryzen 5 5500','E.g. Ryzen 5 5500')} value={pc.cpu} onChange={cpu=>onChange({...pc,cpu:cpu as CPU|''})}/>
-    <PartPicker {...field('gpu')} t={t} icon={<Layers3 size={15}/>} label={t('Placa de vídeo','Graphics card')} options={gpuOptions}
+      placeholder={t('Ex.: Ryzen 5 5500','E.g. Ryzen 5 5500')} value={pc.cpu} onChange={cpu=>onChange({...pc,cpu:cpu as CPU|''})}/>}
+    {only.includes('gpu')&&<PartPicker {...field('gpu')} t={t} icon={<Layers3 size={15}/>} label={t('Placa de vídeo','Graphics card')} options={gpuOptions}
       keywords={option=>gpuInfo(option).brand+' '+kind(option)}
       badge={kind}
       help={testForm?taskManager+t('selecione GPU e confira o modelo. Se houver duas GPUs, procure a dedicada (GeForce, Radeon ou Arc) usada no jogo.','select GPU and check the model. If there are two GPUs, look for the dedicated GeForce, Radeon or Arc used by the game.'):undefined}
-      placeholder={t('Ex.: GTX 1660 Super','E.g. GTX 1660 Super')} value={pc.gpu} onChange={gpu=>onChange({...pc,gpu:gpu as GPU|''})}/>
-    <div className="pair">
-      <Select {...field('ram')} icon={<MemoryStick size={15}/>} label={ramLabel} value={pc.ram} onChange={ram=>onChange({...pc,ram:Number(ram)})}
+      placeholder={t('Ex.: GTX 1660 Super','E.g. GTX 1660 Super')} value={pc.gpu} onChange={gpu=>onChange({...pc,gpu:gpu as GPU|''})}/>}
+    {(only.includes('ram')||only.includes('drive'))&&<div className="pair">
+      {only.includes('ram')&&<Select {...field('ram')} icon={<MemoryStick size={15}/>} label={ramLabel} value={pc.ram} onChange={ram=>onChange({...pc,ram:Number(ram)})}
         help={testForm&&<FieldHelp t={t} label={ramLabel} text={taskManager+t('selecione Memória e confira o total instalado em GB.','select Memory and check the total installed in GB.')}/>}>
         <option value={0}>{t('Selecione','Select')}</option>{ramChoices.map(ram=><option key={ram} value={ram}>{ram} GB</option>)}
-      </Select>
-      <Select {...field('drive')} icon={<HardDrive size={15}/>} label={driveLabel} value={pc.drive} onChange={drive=>onChange({...pc,drive:drive as PC['drive']})}
+      </Select>}
+      {only.includes('drive')&&<Select {...field('drive')} icon={<HardDrive size={15}/>} label={driveLabel} value={pc.drive} onChange={drive=>onChange({...pc,drive:drive as PC['drive']})}
         help={testForm&&<FieldHelp t={t} label={driveLabel} text={taskManager+t('selecione o disco onde o jogo vai ser instalado e veja se aparece SSD ou HDD.','select the drive where the game will be installed and look for SSD or HDD.')}/>}>
         <option value="">{t('Opcional','Optional')}</option><option value="ssd">SSD</option><option value="hdd">HDD</option>
-      </Select>
-    </div>
+      </Select>}
+    </div>}
   </div>
 
   function kind(option:string) {

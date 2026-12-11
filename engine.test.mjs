@@ -116,3 +116,19 @@ const elder={...examplePC,cpu:'Intel Core i7-8700K',gpu:'GTX 1070'}
 assert.equal(catalogStatus(game('elden-ring'),elder,high1080),'recommended')
 assert.equal(analyze(game('elden-ring'),elder,high1080).profile,undefined)
 console.log('Publisher profiles, unknown configurations, and hardware references passed.')
+
+import { reviewedReports } from './benchmarks.ts'
+const report={game:'cyberpunk-2077',cpu:'Intel Core i7-12700',gpu:'RTX 2060 Super',ram:16,drive:'ssd',
+  resolution:1080,quality:'High',fps:61.2,method:'Built-in benchmark, three runs',version:'2.0',evidence:'https://example.com/report'}
+const issue=(number,payload)=>({number,body:'```json\n'+JSON.stringify(payload)+'\n```'})
+const reports=reviewedReports([
+  issue(1,{...report,rayTracing:false,upscaling:'DLSS',upscalingPreset:'Quality',frameGeneration:false}),
+  issue(2,report),
+  issue(3,{...report,evidence:'http://example.com/report'}),
+  issue(4,{...report,game:'not-in-library'}),
+])
+assert.equal(reports.length,2)
+assert.equal(reports[0].upscalingPreset,'Quality')
+assert.equal(reports[0].frameGeneration,false)
+assert.equal(reports[1].rayTracing,undefined)
+console.log('Reviewed benchmark validation and legacy display passed.')

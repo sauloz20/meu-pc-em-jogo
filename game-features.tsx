@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Activity, ArrowRight, ArrowUpRight, CircleHelp, SlidersHorizontal, Wrench } from 'lucide-react'
-import { CPUs, GPUs, games, type Game, type PC, type Target } from './data'
-import { analyze, lighterProfiles, sameTarget } from './engine'
+import { games, type Game, type PC, type Target } from './data'
+import { analyze, lighterProfiles } from './engine'
 import { optionsForGame } from './plans'
 import type { Build } from './platform'
-import { ramChoices, read, resolutions, save } from './session'
-import { partLabels, qualities, resolutionText, targetLabel, type Translate } from './ui'
+import { read, save } from './session'
+import { partLabels, qualities, resolutionText, Select, targetLabel, type Translate } from './ui'
+import { benchmarkQualities, benchmarkRepository, evidenceURL, loadReviewedReports, upscalingModes, type Benchmark, type Upscaling } from './benchmarks'
 
 export function PlayAdvice({t,game,pc,target,apply,compare}: {
   t:Translate;game:Game;pc:PC;target:Target;apply:(target:Target)=>void;compare:(pc:PC)=>void
@@ -25,14 +26,6 @@ export function PlayAdvice({t,game,pc,target,apply,compare}: {
           {t('Testar','Check')} {targetLabel(t,profile)} <ArrowRight size={15}/>
         </button>)}
         {result.verdict!=='aligned'&&!choices.length&&<p className="subtle">{t('Ainda não há um perfil mais leve confirmado para estas peças. No jogo, experimente baixar o preset e confira o FPS antes de trocar peças.','There is no confirmed lighter profile for these parts yet. In the game, try a lower preset and check FPS before replacing hardware.')}</p>}
-        {game.profiles.length>0&&<details className="quick-details">
-          <summary><strong>{t('Ver todos os perfis publicados','View all published profiles')}</strong></summary>
-          <div className="target-options-body">
-            {game.profiles.map(profile=><button type="button" className="secondary" key={targetLabel(t,profile)} aria-pressed={sameTarget(profile,target)}
-              onClick={()=>apply({resolution:profile.resolution,quality:profile.quality,fps:profile.fps})}>{targetLabel(t,profile)}</button>)}
-            <a className="external" href={game.source} target="_blank" rel="noreferrer">{t('Ficha oficial dos perfis','Official profile specs')} <ArrowUpRight size={14}/></a>
-          </div>
-        </details>}
       </div>
     </details>
     <details className="quick-details">
@@ -50,34 +43,6 @@ export function PlayAdvice({t,game,pc,target,apply,compare}: {
   </div>
 }
 
-const benchmarkQualities = ['Low','Medium','High','Ultra']
-type Benchmark = {game:string;cpu:string;gpu:string;ram:number;drive:'ssd'|'hdd';resolution:number;quality:string;fps:number;
-  method:string;version:string;evidence:string;link?:string}
-const repository = 'https://github.com/sauloz20/meu-pc-em-jogo'
-const benchmarkAPI = 'https://api.github.com/repos/sauloz20/meu-pc-em-jogo/issues?state=all&labels=benchmark-reviewed&per_page=50'
-
-function evidenceURL(value:string) {
-  try {return new URL(value).protocol==='https:'} catch {return false}
-}
-
-function reviewedReports(payload:unknown):Benchmark[] {
-  if(!Array.isArray(payload)) return []
-  return payload.flatMap(issue=>{
-    if(!issue || issue.pull_request || !Number.isInteger(issue.number) || typeof issue.body!=='string') return []
-    const source = issue.body.split('```json')[1]?.split('```')[0]
-    if(!source) return []
-    try {
-      const item = JSON.parse(source) as Benchmark
-      if(!games.some(game=>game.id===item.game)||typeof item.cpu!=='string'||!Object.hasOwn(CPUs,item.cpu)||
-        typeof item.gpu!=='string'||!Object.hasOwn(GPUs,item.gpu)||!ramChoices.includes(item.ram)||
-        (item.drive!=='ssd'&&item.drive!=='hdd')||!benchmarkQualities.includes(item.quality)||!resolutions.includes(item.resolution)||
-        typeof item.method!=='string'||!item.method.trim()||typeof item.version!=='string'||!item.version.trim()||
-        typeof item.evidence!=='string'||!evidenceURL(item.evidence)||!Number.isFinite(item.fps)||item.fps<=0||item.fps>1000) return []
-      return [{...item,link:repository+'/issues/'+issue.number}]
-    } catch { return [] }
-  })
-}
-
 export function Benchmarks({t,game,pc,target}: {t:Translate;game:Game;pc:PC;target:Target}) {
   const [visible,setVisible] = useState(false)
   const [items,setItems] = useState<Benchmark[]>([])
@@ -86,16 +51,20 @@ export function Benchmarks({t,game,pc,target}: {t:Translate;game:Game;pc:PC;targ
   const [method,setMethod] = useState(()=>read('mpj-benchmark-'+game.id+'-method',''))
   const [version,setVersion] = useState('')
   const [evidence,setEvidence] = useState('')
+  const [rayTracing,setRayTracing] = useState('')
+  const [upscaling,setUpscaling] = useState<Upscaling|''>('')
+  const [upscalingPreset,setUpscalingPreset] = useState('')
+  const [frameGeneration,setFrameGeneration] = useState('')
+  const [onlyMatches,setOnlyMatches] = useState(false)
   const [valid,setValid] = useState(false)
 
   useEffect(()=>{
     if(!visible||load==='ready') return
     const controller=new AbortController()
     setLoad('loading')
-    fetch(benchmarkAPI,{signal:controller.signal}).then(response=>{
-      if(!response.ok) throw new Error('Benchmark feed unavailable')
-      return response.json()
-    }).then(payload=>{setItems(reviewedReports(payload));setLoad('ready')})
+    loadReviewedReports(controller.signal).then(reports=>{
+      if(!controller.signal.aborted){setItems(reports);setLoad('ready')}
+    })
       .catch(()=>{if(!controller.signal.aborted)setLoad('error')})
     return ()=>controller.abort()
   },[visible])
@@ -103,6 +72,14 @@ export function Benchmarks({t,game,pc,target}: {t:Translate;game:Game;pc:PC;targ
   const comparable = (item:Benchmark) => item.cpu===pc.cpu && item.gpu===pc.gpu && item.ram===pc.ram && item.drive===pc.drive &&
     item.resolution===target.resolution && item.quality===benchmarkQualities[target.quality]
   const examples = items.filter(item=>item.game===game.id).sort((a,b)=>Number(comparable(b))-Number(comparable(a)))
+  const matching=examples.filter(comparable)
+  const shown=onlyMatches?matching:examples
+  const onOff=(value:boolean|undefined)=>value===undefined?t('Não informado','Not reported'):value?t('Ativado','On'):t('Desativado','Off')
+  const requestURL=benchmarkRepository+'/issues/new?'+new URLSearchParams({
+    title:'[Benchmark request] '+game.name,
+    body:['Game: '+game.id,'Target: '+resolutionText(target.resolution)+' / '+benchmarkQualities[target.quality]+' / '+target.fps+' FPS',
+      'Add the CPU, GPU and RAM you would like tested (optional).'].join('\n'),
+  })
   return <details className="quick-details benchmark-panel" onToggle={event=>setVisible(event.currentTarget.open)}>
     <summary><Activity size={16}/><strong>{t('Benchmarks da comunidade','Community benchmarks')}</strong></summary>
     <div className="target-options-body">
@@ -110,33 +87,60 @@ export function Benchmarks({t,game,pc,target}: {t:Translate;game:Game;pc:PC;targ
       {load==='loading'&&<p role="status">{t('Carregando testes…','Loading reports…')}</p>}
       {load==='error'&&<p>{t('Os testes não carregaram agora. Você ainda pode enviar um resultado.','Reports could not load. You can still submit a result.')}</p>}
       {load==='ready'&&!examples.length&&<p>{t('Ainda não há testes aprovados para este jogo.','There are no reviewed reports for this game yet.')}</p>}
-      {examples.map(item=><article className="benchmark-item" key={item.link}>
-        <strong>{t('Média medida','Measured average')} · {item.fps} FPS · {item.resolution}p · {item.quality}</strong>
-        <p>{comparable(item)?t('Coincide com as peças e os ajustes informados','Matches the entered parts and settings'):t('Peças ou ajustes diferentes dos selecionados','Different parts or settings')}</p>
+      {examples.length>0&&<div className="benchmark-toolbar">
+        <p className="subtle">{examples.length} {t('teste(s) revisado(s)','reviewed report(s)')} · {matching.length} {t('com o mesmo hardware, resolução e preset','with the same hardware, resolution and preset')}</p>
+        <label><input type="checkbox" checked={onlyMatches} onChange={event=>setOnlyMatches(event.target.checked)}/> {t('Filtrar pelo meu PC e preset','Filter by my PC and preset')}</label>
+      </div>}
+      {onlyMatches&&examples.length>0&&matching.length===0&&<p>{t('Nenhum teste com estes filtros.','No reports match these filters.')}</p>}
+      {!matching.length&&<a className="external" href={requestURL} target="_blank" rel="noreferrer">{t('Solicitar teste no GitHub','Request a test on GitHub')} <ArrowUpRight size={14}/></a>}
+      {shown.map(item=><article className="benchmark-item" key={item.link}>
+        <strong>{t('Média medida','Measured average')} · {item.fps} FPS · {resolutionText(item.resolution)} · {qualities(t)[benchmarkQualities.indexOf(item.quality)]}</strong>
+        <p>{comparable(item)?t('Mesmo hardware, resolução e preset selecionados','Same selected hardware, resolution and preset'):t('Hardware, resolução ou preset diferentes','Different hardware, resolution or preset')}</p>
         <p>{item.cpu} · {item.gpu} · {item.ram} GB · {item.drive.toUpperCase()}</p>
-        <p>{t('Versão do jogo','Game version')} · {item.version}</p><p>{item.method}</p>
+        <dl className="benchmark-conditions">
+          <div><dt>{t('Versão do jogo','Game version')}</dt><dd>{item.version}</dd></div>
+          <div><dt>Ray tracing</dt><dd>{onOff(item.rayTracing)}</dd></div>
+          <div><dt>Upscaling</dt><dd>{item.upscaling==='Off'?onOff(false):item.upscaling?[item.upscaling,item.upscalingPreset].filter(Boolean).join(' · '):onOff(undefined)}</dd></div>
+          <div><dt>{t('Geração de quadros','Frame generation')}</dt><dd>{onOff(item.frameGeneration)}</dd></div>
+        </dl>
+        <p>{item.method}</p>
         <a className="external" href={item.evidence} target="_blank" rel="noreferrer">{t('Ver evidência','View evidence')} <ArrowUpRight size={14}/></a>{' '}
         <a className="external" href={item.link} target="_blank" rel="noreferrer">{t('Ver teste publicado','View published report')} <ArrowUpRight size={14}/></a>
       </article>)}
       <form className="bench-form" onSubmit={event=>{
         event.preventDefault()
         if(!pc.cpu||!pc.gpu||!pc.ram||!pc.drive||!method.trim()||!version.trim()||!evidenceURL(evidence.trim())||
+          !rayTracing||!upscaling||!frameGeneration||(upscaling!=='Off'&&!upscalingPreset.trim())||
           !Number.isFinite(Number(fps))||Number(fps)<=0||Number(fps)>1000) {setValid(true);return}
         const data:Benchmark={game:game.id,cpu:pc.cpu,gpu:pc.gpu,ram:pc.ram,drive:pc.drive,resolution:target.resolution,
-          quality:benchmarkQualities[target.quality],fps:Number(fps),method:method.trim(),version:version.trim(),evidence:evidence.trim()}
+          quality:benchmarkQualities[target.quality],fps:Number(fps),method:method.trim(),version:version.trim(),evidence:evidence.trim(),
+          rayTracing:rayTracing==='on',upscaling,upscalingPreset:upscaling==='Off'?undefined:upscalingPreset.trim(),frameGeneration:frameGeneration==='on'}
         const body=['Benchmark submitted for review. Please leave the data below unchanged.','','```json',JSON.stringify(data,null,2),'```'].join('\n')
-        const url = repository+'/issues/new?'+new URLSearchParams({title:'[Benchmark] '+game.name,body})
+        const url = benchmarkRepository+'/issues/new?'+new URLSearchParams({title:'[Benchmark] '+game.name,body})
         window.open(url,'_blank','noopener,noreferrer')
       }}>
         <p>{t('Configuração do teste','Test settings')} · {resolutionText(target.resolution)} · {qualities(t)[target.quality]}</p>
         <label className="plain-field">{t('FPS médio medido','Measured average FPS')}<input type="number" min="1" max="1000" step="0.1" required value={fps}
           onChange={event=>{setFPS(event.target.value);save('mpj-benchmark-'+game.id+'-fps',event.target.value)}}/></label>
         <label className="plain-field">{t('Versão do jogo','Game version')}<input required maxLength={80} value={version} onChange={event=>setVersion(event.target.value)}/></label>
+        <div className="pair">
+          <Select label="Ray tracing" value={rayTracing} onChange={setRayTracing}>
+            <option value="">{t('Selecione','Select')}</option><option value="off">{onOff(false)}</option><option value="on">{onOff(true)}</option>
+          </Select>
+          <Select label="Upscaling" value={upscaling} onChange={value=>setUpscaling(value as Upscaling|'')}>
+            <option value="">{t('Selecione','Select')}</option>{upscalingModes.map(mode=><option key={mode} value={mode}>{mode==='Off'?onOff(false):mode==='Other'?t('Outro','Other'):mode}</option>)}
+          </Select>
+          <Select label={t('Geração de quadros','Frame generation')} value={frameGeneration} onChange={setFrameGeneration}>
+            <option value="">{t('Selecione','Select')}</option><option value="off">{onOff(false)}</option><option value="on">{onOff(true)}</option>
+          </Select>
+          {upscaling&&upscaling!=='Off'&&<label className="plain-field">{t('Modo de upscaling','Upscaling preset')}<input required maxLength={80} placeholder={t('Ex.: Qualidade','E.g. Quality')}
+            value={upscalingPreset} onChange={event=>setUpscalingPreset(event.target.value)}/></label>}
+        </div>
         <label className="plain-field">{t('Link da evidência (HTTPS)','Evidence link (HTTPS)')}<input required type="url" maxLength={500} value={evidence} onChange={event=>setEvidence(event.target.value)}/></label>
         <label className="plain-field">{t('Como mediu?','How did you measure it?')}
-          <textarea required maxLength={600} value={method} placeholder={t('Informe a cena, a duração e se usou ray tracing, upscaling ou geração de quadros.','Include the scene, duration, and whether ray tracing, upscaling, or frame generation were used.')}
+          <textarea required maxLength={600} value={method} placeholder={t('Informe a cena, a duração e a ferramenta usada para medir.','Include the scene, duration, and tool used to measure FPS.')}
             onChange={event=>{setMethod(event.target.value);save('mpj-benchmark-'+game.id+'-method',event.target.value)}}/></label>
-        {valid&&<p className="subtle" role="status">{t('Confira as peças, o disco, a versão do jogo e o link HTTPS da evidência.','Check the parts, drive, game version and HTTPS evidence link.')}</p>}
+        {valid&&<p className="subtle" role="status">{t('Confira as peças, o disco, os ajustes gráficos e o link HTTPS da evidência.','Check the parts, drive, graphics settings, and HTTPS evidence link.')}</p>}
         <button className="secondary" type="submit">{t('Revisar envio no GitHub','Review submission on GitHub')} <ArrowUpRight size={15}/></button>
         <p className="subtle"><CircleHelp size={14}/> {t('Um responsável revisa o teste antes de ele aparecer aqui. O envio usa uma conta do GitHub.','A maintainer reviews the test before it appears here. Submission requires a GitHub account.')}</p>
       </form>

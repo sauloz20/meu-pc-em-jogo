@@ -8,7 +8,9 @@ import { PartPicker } from './part-picker'
 import { BuildPlanner } from './advanced-builder'
 import { BuildWizard } from './build-wizard'
 import { Benchmarks, PlayAdvice } from './game-features'
-import { buildReady, emptyBuild, type Build } from './platform'
+import { boards, buildReady, emptyBuild, type Build } from './platform'
+import { activeProfileKey, pcProfilesKey, readPCProfiles, samePC, type PCProfile } from './pc-profiles'
+import { UpgradeComparison } from './upgrade-comparison'
 import { useEntrance } from './entrance'
 import './style.css'
 import './design.css'
@@ -101,7 +103,6 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
   }
   const part = partLabels(t)
   const needed = (['gpu','cpu','ram','drive'] as const).filter(item=>result.checks[item]==='fail')
-  const uncertain = (['cpu','gpu','ram','drive'] as const).filter(item=>result.checks[item]==='unknown')
   const gaps = needed.map(item=>part[item]).join(' · ')
   const alternative = result.alternative && result.verdict!=='aligned' ? targetLabel(t,result.alternative) : ''
   const candidates:Record<Part,string> = {
@@ -116,14 +117,24 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
     result.verdict==='aligned' ? t('Meta publicada pelo estúdio — ','Publisher’s target — ')+requested+'.' :
     result.verdict==='targetGap' ? t('Abaixo do perfil oficial para ','Below the official profile for ')+requested+' — '+gaps+'.' :
     t('Ainda não dá para confirmar o desempenho em ','Performance is still unconfirmed at ')+requested+'.'
-  const missingData = uncertain.map(item=>item!=='drive'?part[item]:
-    result.requirements.driveSpec==='nvme'?'SSD NVMe':
-    result.requirements.driveSpec==='directstorage'?'SSD (DirectStorage)':
-    result.requirements.driveSpec==='hdd7200-or-ssd'&&pc.drive==='hdd'?t('rotação do HD','hard drive speed'):t('tipo de disco','drive type'))
   const hasPublishedTarget = Boolean(result.profile)
-  const outsideProfile = !hasPublishedTarget && result.verdict==='unknown'
-  const evidence = uncertain.length ? t('Sem confirmação para: ','Could not verify: ')+missingData.join(' · ')+'.' : ''
+  const outsideProfile = !hasPublishedTarget
   const actionable = result.verdict==='minimumGap' || result.verdict==='targetGap'
+  const useRecommended=outsideProfile&&fit==='recommended'&&Boolean(game.recommended)
+  const summaryRequirements=useRecommended?game.recommended!:result.requirements
+  const summaryChecks=useRecommended?result.recommended!:result.checks
+  const summaryLevel=useRecommended?t('Ficha recomendada','Recommended specs'):
+    result.profile&&result.verdict!=='minimumGap'?t('Perfil da meta','Target profile'):t('Ficha mínima','Minimum specs')
+  const unknownReason=(item:Part)=>{
+    if(item==='cpu'||item==='gpu') return summaryRequirements[item].length
+      ? t('Modelo fora da lista da ficha','Model absent from this spec sheet')
+      : t('A ficha não lista modelos comparáveis para este campo','The spec sheet has no comparable listed models for this field')
+    if(item==='ram') return t('Quantidade não publicada na ficha','Memory amount absent from the spec sheet')
+    return summaryRequirements.driveSpec==='nvme'?t('Confirme se o SSD é NVMe','Check whether the SSD is NVMe'):
+      summaryRequirements.driveSpec==='directstorage'?t('Confirme a compatibilidade com DirectStorage','Check DirectStorage compatibility'):
+      summaryRequirements.driveSpec==='hdd7200-or-ssd'&&pc.drive==='hdd'?t('Confirme se o HD é de 7.200 RPM','Check whether the HDD runs at 7,200 RPM'):
+      t('Informe o tipo de disco','Enter the drive type')
+  }
   const tone = actionable?'minimumGap':['aligned','recommended','minimum'].includes(fit)?'aligned':fit
   const title = result.verdict==='targetGap'?t('Uma peça fica abaixo do requisito da meta','A component falls below the target requirements'):
     alternative?t('Seu PC atende a um perfil mais leve','Your PC meets a lighter profile'):titles[fit]
@@ -140,15 +151,31 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
         <div><h4>{title}</h4><p>{targetMessage}</p>
           {alternative&&<p><strong>{t('Perfil mais leve que suas peças atendem','Lighter profile your parts meet')}: {alternative}</strong></p>}
           {outsideProfile&&<p>{t('Não há perfil oficial cadastrado para essa combinação de resolução, qualidade e FPS.','There is no official profile in the catalog for this combination of resolution, quality and FPS.')}</p>}
-          {evidence&&<p>{evidence}</p>}
           {game.notes&&<p className="verdict-note">{game.notes[t('pt','en')==='pt'?0:1]}</p>}
           <p className="verdict-note">{t('A comparação usa a ficha oficial. O FPS real depende das condições do teste.','The comparison uses official specs. Actual FPS depends on test conditions.')}</p>
         </div>
       </div>}</div>
+      {resultRun!==null&&<div className="diagnosis-panel">
+        <h3>{t('O que foi conferido','What we checked')} <small>{summaryLevel}</small></h3>
+        <ul className="diagnosis-list">{(['cpu','gpu','ram','drive'] as const).map(item=>{
+          const check=summaryChecks[item]
+          const optional=item==='drive'&&!game.ssd&&!summaryRequirements.ssd&&!summaryRequirements.driveSpec
+          return <li key={item}><strong>{part[item]}</strong><span className={optional?'':check}>
+            {optional?t('Tipo de disco sem exigência nesta ficha','No drive type required in these specs'):
+              check==='pass'?t('Confere com o requisito','Matches this requirement'):
+              check==='fail'?t('Abaixo do requisito','Below this requirement'):unknownReason(item)}
+          </span></li>
+        })}</ul>
+        {game.profiles.length>0&&<div className="diagnosis-profiles">
+          <h3>{t('Perfis publicados','Published profiles')}</h3>
+          <div className="panel-actions">{game.profiles.map(profile=><button key={targetLabel(t,profile)} type="button" className="secondary"
+            aria-pressed={sameTarget(profile,target)} onClick={()=>tryTarget({resolution:profile.resolution,quality:profile.quality,fps:profile.fps})}>{targetLabel(t,profile)}</button>)}</div>
+        </div>}
+      </div>}
       <TargetOptions t={t} target={target} onChange={setTarget}/>
       {resultRun!==null&&<div className="result-next">
         <PlayAdvice t={t} game={game} pc={pc} target={target} apply={tryTarget} compare={openCompare}/>
-        <button className="secondary" onClick={()=>openCompare()}><ArrowLeftRight size={17}/>{t('Simular upgrade','Simulate upgrade')}</button>
+        <button className="secondary" onClick={()=>openCompare()}><ArrowLeftRight size={17}/>{t('Comparar upgrades','Compare upgrades')}</button>
       </div>}
       <details className="quick-details result-details" key={game.id}><summary><ListFilter size={16}/><span>{t('Ver detalhes técnicos','See technical details')}</span><ChevronDown size={16}/></summary>
         {resultRun!==null&&actionable&&needed.length>0&&<div className="upgrade-callout"><h3>{t('O que precisa mudar','What needs to change')}</h3>
@@ -169,14 +196,18 @@ export default function App() {
   const screenAnimation=useEntrance<HTMLElement>('[data-page-enter]',screen)
   const [game,setGame] = useState(browserRoute.game ?? defaultGame)
   const [target,setTarget] = useState(browserRoute.target)
-  const [testPC,setTestPC] = useState(()=>browserRoute.screen==='test'&&browserRoute.shared?browserRoute.shared:restorePC('check'))
+  const [pcProfiles,setPCProfiles] = useState(readPCProfiles)
+  const [activeProfileId,setActiveProfileId] = useState(()=>read(activeProfileKey,''))
+  const [testPC,setTestPC] = useState(()=>pcProfiles.find(profile=>profile.id===activeProfileId)?.pc ?? restorePC('check'))
+  const [profileName,setProfileName] = useState(()=>pcProfiles.find(profile=>profile.id===activeProfileId)?.name ?? '')
+  const [profileBoard,setProfileBoard] = useState(()=>pcProfiles.find(profile=>profile.id===activeProfileId)?.boardId ?? '')
+  const [profileNotice,setProfileNotice] = useState('')
   const [buildPC,setBuildPC] = useState(()=>browserRoute.sharedBuild ?? cleanBuild(read('mpj-pc-build',emptyBuild)))
-  const [inspectionPC,setInspectionPC] = useState<PC|null>(null)
-  const [exampleMode,setExampleMode] = useState(false)
+  const [inspectionPC,setInspectionPC] = useState<PC|null>(()=>browserRoute.screen==='test'?browserRoute.shared??null:null)
+  const [inspectionKind,setInspectionKind] = useState<'example'|'build'|'shared'>('shared')
   const [showErrors,setShowErrors] = useState(false)
-  const [check,setCheck] = useState<{key:string;run:number}|null>(()=>browserRoute.screen==='test'&&browserRoute.shared&&completePC(browserRoute.shared)
-    ? {key:checkKey(browserRoute.game??defaultGame,browserRoute.shared,browserRoute.target),run:1}:null)
-  const [comparePC,setComparePC] = useState<PC|null>(null)
+  const [check,setCheck] = useState<{key:string;run:number}|null>(null)
+  const [comparison,setComparison] = useState<{candidate?:PC}|null>(null)
   const [favorites,setFavorites] = useState<string[]>(()=>read('mpj-favorites',[]))
   const [savedBuilds,setSavedBuilds] = useState<SavedBuild[]>(()=>read('mpj-builds',[]))
   const [wizardRevision,setWizardRevision] = useState(0)
@@ -191,26 +222,24 @@ export default function App() {
   const t:Translate = (pt,en)=>language==='pt'?pt:en
   const status = statusLabels(t)
   const activePC = inspectionPC ?? testPC
+  const activeProfile=pcProfiles.find(profile=>profile.id===activeProfileId)
   const readyToTest = completePC(activePC)
-  const resultRun = readyToTest && check?.key===checkKey(game,activePC,target) ? check.run : null
+  const autoCheck=Boolean(inspectionPC||activeProfile&&samePC(activeProfile.pc,testPC))
+  const resultRun = readyToTest ? check?.key===checkKey(game,activePC,target) ? check.run : autoCheck?0:null : null
   const readyToBuild = buildReady(buildPC)
   useEffect(()=>{ document.documentElement.lang=language==='pt'?'pt-BR':'en' },[language])
   useEffect(()=>{
     function restoreRoute() {
       const next = getRoute()
       setScreen(next.screen)
-      setInspectionPC(null)
-      setExampleMode(false)
+      setInspectionPC(next.screen==='test'?next.shared??null:null)
+      setInspectionKind('shared')
       setShowErrors(false)
-      setComparePC(null)
+      setComparison(null)
       setCheck(null)
       setTarget(next.target)
       if(next.game) setGame(next.game)
       if(next.shared) {
-        if(next.screen==='test') {
-          setTestPC(next.shared)
-          if(completePC(next.shared)) runCheck(next.game??defaultGame,next.shared,next.target)
-        }
         if(next.sharedBuild) {
           setBuildPC(next.sharedBuild)
           setWizardRevision(revision=>revision+1)
@@ -225,9 +254,9 @@ export default function App() {
     setScreen(next)
     if(selected) setGame(selected)
     setInspectionPC(next==='test' ? candidate ?? null : null)
-    setExampleMode(example)
+    setInspectionKind(example?'example':'build')
     setShowErrors(false)
-    setComparePC(null)
+    setComparison(null)
     const nextTarget = example ? defaultTarget : target
     if(example) setTarget(nextTarget)
     if (next==='test' && candidate && completePC(candidate)) runCheck(selected ?? game,candidate,nextTarget)
@@ -268,7 +297,7 @@ export default function App() {
     const item=games.find(game=>game.name===name)
     if(!item || item.id===game.id) return
     setGame(item)
-    setComparePC(null)
+    setComparison(null)
     const url=new URL(location.href)
     url.hash=item.id
     history.replaceState(null,'',url)
@@ -278,7 +307,47 @@ export default function App() {
     setTarget(next)
     if(resultRun!==null) runCheck(game,activePC,next)
   }
-  function updateTest(pc:PC) {setTestPC(pc);save('mpj-pc-check',pc)}
+  function updateTest(pc:PC) {
+    if(pc.cpu!==testPC.cpu) setProfileBoard('')
+    setTestPC(pc)
+    save('mpj-pc-check',pc)
+    setProfileNotice('')
+    setComparison(null)
+  }
+  function choosePCProfile(id:string) {
+    const profile=pcProfiles.find(item=>item.id===id)
+    setActiveProfileId(profile?.id??'')
+    save(activeProfileKey,profile?.id??'')
+    updateTest(profile?.pc??emptyPC)
+    setProfileName(profile?.name??'')
+    setProfileBoard(profile?.boardId??'')
+    setCheck(null)
+    setShowErrors(false)
+  }
+  function storeProfile(copy:boolean) {
+    if(!completePC(testPC)||!profileName.trim()) {
+      setProfileNotice(t('Informe o nome, o processador, a placa de vídeo e a RAM.','Enter a name, processor, graphics card, and RAM.'))
+      return
+    }
+    const profile={id:!copy&&activeProfile?activeProfile.id:crypto.randomUUID(),name:profileName.trim(),pc:testPC,boardId:profileBoard}
+    const next=pcProfiles.some(item=>item.id===profile.id)?pcProfiles.map(item=>item.id===profile.id?profile:item):[...pcProfiles,profile]
+    setPCProfiles(next)
+    setActiveProfileId(profile.id)
+    save(pcProfilesKey,next)
+    save(activeProfileKey,profile.id)
+    setProfileNotice(t('PC salvo neste navegador.','PC saved in this browser.'))
+    setShowErrors(false)
+  }
+  function removePCProfile() {
+    if(!activeProfile) return
+    const next=pcProfiles.filter(item=>item.id!==activeProfile.id)
+    setPCProfiles(next)
+    save(pcProfilesKey,next)
+    setActiveProfileId('')
+    save(activeProfileKey,'')
+    setProfileName('')
+    setProfileNotice(t('Perfil removido. As peças continuam no formulário.','Profile removed. Its parts are still in the form.'))
+  }
   function updateBuild(pc:Build) {setBuildPC(pc);save('mpj-pc-build',pc);setNotice('')}
   function loadBuild(build:Build) {
     updateBuild(build)
@@ -365,19 +434,43 @@ export default function App() {
               options={gameNames} value={game.name} onChange={chooseGame} gamePicker/>
             <div className="panel-divider"/>
             <div className="panel-title"><span className="step-index">2</span><h2>{t('Informe as peças','Enter your parts')}</h2></div>
-            {inspectionPC&&<p className="test-context"><strong>{exampleMode?t('PC de exemplo','Example PC'):t('Sua montagem','Your build')}</strong> <button type="button" className="text-button" onClick={()=>{setInspectionPC(null);setExampleMode(false);setCheck(null);setShowErrors(false)}}>{t('Usar meu PC','Use my PC')}</button></p>}
+            {inspectionPC&&<p className="test-context"><strong>{inspectionKind==='example'?t('PC de exemplo','Example PC'):inspectionKind==='shared'?t('PC de um link','PC from a shared link'):t('Sua montagem','Your build')}</strong>
+              <button type="button" className="text-button" onClick={()=>{setInspectionPC(null);setCheck(null);setShowErrors(false);setComparison(null)}}>{t('Usar meu PC','Use my PC')}</button></p>}
+            {!inspectionPC&&pcProfiles.length>0&&<Select label={t('Meus PCs','My PCs')} value={activeProfile?.id??''} onChange={choosePCProfile}>
+              <option value="">{t('Configuração nova','New configuration')}</option>
+              {pcProfiles.map(profile=><option key={profile.id} value={profile.id}>{profile.name}</option>)}
+            </Select>}
             {showErrors&&!readyToTest&&<p className="test-error" id="test-parts-error" role="alert">{t('Selecione as peças que faltam: ','Select the missing parts: ')}{missingParts(activePC).map(part=>partLabels(t)[part]).join(' · ')}.</p>}
-            <PartsFields t={t} pc={activePC} onChange={inspectionPC?setInspectionPC:updateTest} testForm showErrors={showErrors}/>
+            <PartsFields t={t} pc={activePC} onChange={inspectionPC?pc=>{setInspectionPC(pc);setComparison(null)}:updateTest} testForm showErrors={showErrors}/>
             <button className="primary see-result" type="submit">{t('Ver resultado','See result')} <ArrowRight size={16}/></button>
+            {!inspectionPC&&<details className="quick-details pc-profile-controls">
+              <summary><Bookmark size={16}/><span>{activeProfile?t('Editar PC salvo','Edit saved PC'):t('Salvar meu PC','Save my PC')}</span></summary>
+              <div className="target-options-body">
+                <label className="plain-field">{t('Nome do PC','PC name')}<input value={profileName} maxLength={50} onChange={event=>setProfileName(event.target.value)}
+                  onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();storeProfile(false)}}}/></label>
+                <Select label={t('Placa-mãe (opcional)','Motherboard (optional)')} value={profileBoard} onChange={setProfileBoard}>
+                  <option value="">{t('Não informada ou fora do catálogo','Unknown or outside the catalog')}</option>
+                  {boards.filter(board=>board.cpus.includes(testPC.cpu)||board.id===profileBoard).map(board=><option key={board.id} value={board.id}>{board.name}</option>)}
+                </Select>
+                <div className="panel-actions">
+                  <button type="button" className="secondary" onClick={()=>storeProfile(false)}>{activeProfile?t('Atualizar perfil','Update profile'):t('Salvar perfil','Save profile')}</button>
+                  {activeProfile&&<><button type="button" className="text-button" onClick={()=>storeProfile(true)}>{t('Salvar como outro PC','Save as another PC')}</button>
+                    <button type="button" className="text-button" onClick={removePCProfile}>{t('Remover perfil','Remove profile')}</button></>}
+                </div>
+                {profileNotice&&<p className="subtle" role="status">{profileNotice}</p>}
+              </div>
+            </details>}
             {!inspectionPC&&<button type="button" className="text-button test-example" onClick={()=>navigate('test',game,exampleCheckPC,true)}><Play size={14}/>{t('Testar com um exemplo','Try an example')}</button>}
           </form>
           <ResultPanel t={t} game={game} pc={activePC} target={target} setTarget={changeTestTarget} resultRun={resultRun}
-            tryTarget={next=>{changeTestTarget(next);focusResult()}} favorite={favorites.includes(game.id)} toggleFavorite={()=>toggleFavorite(game.id)} openCompare={candidate=>{setComparePC({...candidate??activePC});requestAnimationFrame(()=>document.getElementById('comparison')?.scrollIntoView({block:'start'}))}} />
+            tryTarget={next=>{changeTestTarget(next);focusResult()}} favorite={favorites.includes(game.id)} toggleFavorite={()=>toggleFavorite(game.id)} openCompare={candidate=>{
+              setComparison({candidate})
+              requestAnimationFrame(()=>{const section=document.getElementById('comparison');section?.focus({preventScroll:true});section?.scrollIntoView({block:'start'})})
+            }} />
         </div>
-        {resultRun!==null&&comparePC&&<section className="panel compare-section" id="comparison"><div className="section-head"><h2>{t('Compare antes de trocar','Compare before upgrading')}</h2><button className="text-button" onClick={()=>setComparePC(null)}>{t('Fechar','Close')}</button></div>
-          <div className="comparison-layout"><div><h3>{t('Peças da nova configuração','Parts in the new setup')}</h3><PartsFields t={t} pc={comparePC} onChange={setComparePC}/></div>
-          <div className="table-wrap"><table><thead><tr><th>{t('Jogo','Game')}</th><th>{t('PC atual','Current PC')}</th><th>{t('Com upgrade','With upgrade')}</th></tr></thead><tbody>{games.slice().sort((a,b)=>Number(b.id===game.id)-Number(a.id===game.id)).map(item=><tr key={item.id}><th scope="row">{item.name}</th><td>{status[catalogStatus(item,activePC,target)]}</td><td>{status[catalogStatus(item,comparePC,target)]}</td></tr>)}</tbody></table></div></div>
-        </section>}
+        {resultRun!==null&&comparison&&<UpgradeComparison t={t} key={JSON.stringify(comparison.candidate??null)} game={game} library={games} pc={activePC}
+          target={target} boardId={inspectionPC?('boardId' in inspectionPC?String(inspectionPC.boardId):''):profileBoard}
+          candidate={comparison.candidate} onClose={()=>setComparison(null)}/>}
       </>}
       {screen==='build'&&<>
         <PageTitle t={t} screen="build"/>

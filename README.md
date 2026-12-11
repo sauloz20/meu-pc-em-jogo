@@ -34,6 +34,8 @@ O montador guia a escolha por categoria. Depois das peças principais, é possí
 
 Para enviar um benchmark, faça uma análise no site e abra **Benchmarks da comunidade**. O formulário prepara uma issue pública. Revise o conteúdo no GitHub e envie a issue. A lista carrega issues com a etiqueta `benchmark-reviewed` e com configuração, versão do jogo, FPS medido, descrição do teste e link HTTPS da evidência. Na revisão, confirme a cena, a duração, o ray tracing, o upscaling e a geração de quadros usados. Os resultados da comunidade ficam separados da comparação com requisitos oficiais.
 
+O formulário registra ray tracing, geração de quadros e tecnologia e modo de upscaling em campos próprios. Resultados antigos continuam visíveis com os campos ausentes marcados como não informados. Para priorizar jogos sem medições, acompanhe as [solicitações públicas de benchmark](https://github.com/sauloz20/meu-pc-em-jogo/issues?q=is%3Aissue+%22Benchmark+request%22+in%3Atitle) e agrupe pedidos por jogo e meta.
+
 ## Catálogo de hardware
 
 O catálogo combina nomes e categorias do [CalculateBottleneck.com Hardware Reference Dataset v2.4](https://calculatebottleneck.com/dataset) e do [GPU Ark](https://huggingface.co/datasets/Intelion/gpuark-gpu-dataset), ambos sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), com nomes do [PC Part Dataset de Doc Oliver](https://github.com/docyx/pc-part-dataset) (aviso MIT em `CATALOG-LICENSE-MIT.txt`). Os nomes foram normalizados e deduplicados. As variantes específicas de fabricantes parceiros da GPU não foram incorporadas.
