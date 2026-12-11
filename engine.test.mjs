@@ -39,7 +39,7 @@ assert.equal(catalogStatus(dota,examplePC,high1080),'unknown')
 assert.equal(analyze(dota,examplePC,high1080).verdict,'unknown')
 assert.equal(analyze(dota,{...examplePC,cpu:'AMD Ryzen 7 7840HS (Laptop)'},high1080).minimum.cpu,'unknown')
 console.log('Catalog and conservative analysis checks passed.')
-import { availableKits, buildReady, checkBuild, compatibleBoards, emptyBuild, updatePlatform } from './platform.ts'
+import { affectedBuildParts, availableKits, boardById, buildReady, checkBuild, compatibleBoards, emptyBuild, normalizeBuild, updatePlatform } from './platform.ts'
 import { optionsForGame, quoteTotal, suggestBuilds } from './plans.ts'
 
 const older = 'Intel Core i7-4770'
@@ -84,7 +84,7 @@ assert.equal(gpuInfo('Radeon 780M').kind,'integrated')
 assert.equal(cpuInfo('Intel Xeon E5-2680 V4').brand,'Intel')
 assert(nameMatches('Intel Xeon E5-2680 V4','xeon e5 2680'))
 const catalogOnly = 'AMD Ryzen 7 5700X3D'
-assert(compatibleBoards(catalogOnly).every(board=>board.pending))
+assert.equal(compatibleBoards(catalogOnly)[0].id,'tuf-b550m-plus')
 assert(availableKits(catalogOnly,'manual-DDR4').every(kit=>kit.ddr==='DDR4'))
 assert.equal(checkBuild({...emptyBuild,cpu:catalogOnly,boardId:'manual-DDR4',kitId:'DDR4-2x8'}).platform,'pending')
 assert.equal(analyze(game('counter-strike-2'),{...examplePC,gpu:'RTX 5090'},high1080).minimum.gpu,'unknown')
@@ -132,3 +132,17 @@ assert.equal(reports[0].upscalingPreset,'Quality')
 assert.equal(reports[0].frameGeneration,false)
 assert.equal(reports[1].rayTracing,undefined)
 console.log('Reviewed benchmark validation and legacy display passed.')
+
+const existingBoard=normalizeBuild({...emptyBuild,boardId:'tuf-b550m-plus',reused:['board']})
+assert.equal(existingBoard.boardId,'tuf-b550m-plus')
+assert.deepEqual(existingBoard.reused,['board'])
+assert.equal(availableKits('',existingBoard.boardId).every(kit=>kit.ddr==='DDR4'),true)
+assert.equal(boardById('tuf-b650m-plus').bios['AMD Ryzen 7 9800X3D'],'2613')
+assert(compatibleBoards('Intel Core i5-12400F').some(board=>board.id==='prime-b760m-a-d4'))
+const before={...existingBoard,cpu:'AMD Ryzen 5 5500',kitId:'DDR4-2x8',ram:16,gpu:'GTX 1660 Super',gpuLength:210}
+const after=updatePlatform(before,{cpu:'AMD Ryzen 5 7600'})
+assert.deepEqual(affectedBuildParts(before,after),['board','ram'])
+assert.deepEqual(after.reused,[])
+assert.deepEqual(affectedBuildParts(before,updatePlatform(before,{gpu:'RTX 3060 Ti',gpuLength:0})),['gpu-details'])
+assert.equal(normalizeBuild({...before,cpu:catalogOnly,boardId:'manual-DDR4'}).boardId,'manual-DDR4')
+console.log('Verified boards, reused parts and change previews passed.')

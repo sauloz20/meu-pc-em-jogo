@@ -3,9 +3,11 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Check, CircleHelp, ClipboardList, 
 import { games, GPUs, type Game, type GPU, type Target } from './data'
 import { sameTarget } from './engine'
 import { cpuInfo, gpuInfo, nameMatches } from './hardware-catalog'
-import { availableKits, boardById, checkBuild, compatibleBoards, desktopCPUs, updatePlatform, type Accessories, type Build } from './platform'
+import { affectedBuildParts, availableKits, boardById, boards, compatibleBoards, desktopCPUs, updatePlatform, type Accessories, type Build, type ReusedPart } from './platform'
 import { Select, storageLabel, targetLabel, type Translate } from './ui'
 import { useEntrance } from './entrance'
+import { PartPicker } from './part-picker'
+import { buildReview } from './build-review'
 
 const steps = [
   {id:'cpu',title:['Processador','Processor'],icon:Cpu},
@@ -80,7 +82,9 @@ export function BuildWizard({t,build,update,children,onExample,game,target,onGam
 }) {
   const board = boardById(build.boardId)
   const ram = availableKits(build.cpu,build.boardId).find(kit=>kit.id===build.kitId)
-  const checks=checkBuild(build)
+  const [pending,setPending]=useState<Build|null>(null)
+  const warning=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{if(pending) warning.current?.showModal()},[pending])
   const componentNames = [
     build.cpu,board?.pending?t('Plataforma manual ','Manual platform ')+board.ddr:board?.name ?? '',ram?ram.ddr+' · '+ram.modules+' × '+ram.perModule+' GB':'',build.gpu,build.drive.toUpperCase(),
     build.accessories.cooler,build.accessories.psu || (build.psuWatts?build.psuWatts+' W':''),
@@ -98,9 +102,13 @@ export function BuildWizard({t,build,update,children,onExample,game,target,onGam
   const sectionTitle=useId()
   const accessories = build.accessories
   const Icon=step.icon
-  const set = (fields:Partial<Build>)=>update(updatePlatform(build,fields))
+  const set = (fields:Partial<Build>)=>{
+    const next=updatePlatform(build,fields)
+    if(affectedBuildParts(build,next).length) setPending(next)
+    else update(next)
+  }
   const setAccessory=(fields:Partial<Accessories>)=>set({accessories:{...accessories,...fields}})
-  const sockets = compatibleBoards(build.cpu)
+  const sockets = compatibleBoards(build.cpu,build.boardId)
   const socketTypes = [...new Set(sockets.filter(item=>!item.pending).map(item=>item.socket))]
   const memoryTypes = [...new Set(sockets.filter(item=>!item.pending).map(item=>item.ddr))]
   const kitList = availableKits(build.cpu,build.boardId)
@@ -118,13 +126,19 @@ export function BuildWizard({t,build,update,children,onExample,game,target,onGam
   const officialPart=t('Modelo listado pelo estúdio','Model listed by the studio')
   const firstKit=[...kitList].sort((a,b)=>a.capacity-b.capacity).find(kit=>reference.ram!==null&&kit.capacity>=reference.ram)
   const essentialsComplete=componentNames.slice(0,core).filter(Boolean).length
-  const validations = [
-    [t('Plataforma e kit de memória','Platform and RAM kit'),checks.platform],
-    [t('Formato da placa-mãe no gabinete','Motherboard fit in case'),checks.caseBoard],
-    [t('Comprimento da GPU','Graphics card clearance'),checks.clearance],
-    [t('Potência da fonte','Power supply wattage'),checks.power],
-    [t('Conectores PCIe de 8 pinos','8-pin PCIe connectors'),checks.connectors],
-  ] as const
+  const validations=buildReview(t,build)
+  const reused=build.reused??[]
+  function reuse(part:ReusedPart,value:string) {
+    const reusable=reused.filter(item=>item!==part)
+    if(!value){update({...build,reused:reusable});return}
+    reusable.push(part)
+    if(part==='gpu'){
+      set({gpu:value,reused:reusable,...(build.gpu!==value?{gpuLength:0,requiredWatts:0,gpu8pin:null}:{})})
+      return
+    }
+    const nextBoard=boardById(value)
+    set({boardId:value,reused:reusable,...(build.cpu&&!nextBoard?.cpus.includes(build.cpu)?{cpu:''}:{})})
+  }
 
   useEffect(()=>{
     activeStep.current?.scrollIntoView({block:'nearest',inline:'nearest'})
@@ -141,7 +155,7 @@ export function BuildWizard({t,build,update,children,onExample,game,target,onGam
   let cards:CatalogCard[] = []
   switch(step.id) {
     case 'cpu':
-      cards=desktopCPUs.map(cpu=>{
+      cards=desktopCPUs.filter(cpu=>!reused.includes('board')||!board||board.cpus.includes(cpu)).map(cpu=>{
         const eligible=compatibleBoards(cpu)
         const verified=eligible.filter(item=>!item.pending)
         const memory=[...new Set(verified.map(item=>item.ddr))]
@@ -202,6 +216,29 @@ export function BuildWizard({t,build,update,children,onExample,game,target,onGam
   }[step.id]
 
   return <div className="build-wizard" id="build-editor">
+    <details className="panel reuse-panel">
+      <summary>{t('Já tenho peças para reaproveitar','I have parts to reuse')}</summary>
+      <div className="target-options-body">
+        <p className="subtle">{t('Comece pela placa-mãe ou pela placa de vídeo. Ao reaproveitar uma placa-mãe, você verá os processadores que ela aceita no catálogo.','Start with a motherboard or graphics card. When reusing a motherboard, you’ll see the CPUs it supports in the catalog.')}</p>
+        <Select label={t('Placa-mãe que já tenho','Motherboard I already own')} value={reused.includes('board')?build.boardId:''} onChange={value=>reuse('board',value)}>
+          <option value="">{t('Nenhuma selecionada','None selected')}</option>{boards.map(item=><option value={item.id} key={item.id}>{item.name}</option>)}
+        </Select>
+        <PartPicker t={t} label={t('Placa de vídeo que já tenho','Graphics card I already own')} icon={<Layers3 size={15}/>}
+          placeholder={t('Buscar uma placa de vídeo','Search for a graphics card')} options={gpus} value={reused.includes('gpu')?build.gpu:''} onChange={value=>reuse('gpu',value)}/>
+        {reused.length>0&&<p className="subtle">{t('Peças reaproveitadas aparecem na lista de compra.','Reused parts appear on the shopping list.')}</p>}
+      </div>
+    </details>
+    {pending&&<dialog ref={warning} className="panel build-change" aria-labelledby="build-change-title" onCancel={()=>setPending(null)}>
+      <h3 id="build-change-title">{t('Confira o que vai mudar','Review what will change')}</h3>
+      <ul>{affectedBuildParts(build,pending).map(part=><li key={part}>{part==='cpu'?t('O processador atual será removido.','The current processor will be removed.'):
+        part==='board'?t('Você precisará escolher outra placa-mãe.','You will need to choose another motherboard.'):
+        part==='ram'?t('Você precisará escolher outro kit de RAM.','You will need to choose another RAM kit.'):
+        t('As medidas e os requisitos da placa de vídeo anterior serão removidos.','The old graphics card measurements and requirements will be cleared.')}</li>)}</ul>
+      <div className="panel-actions">
+        <button type="button" className="secondary" onClick={()=>setPending(null)}>{t('Cancelar troca','Cancel change')}</button>
+        <button type="button" className="primary" onClick={()=>{update(pending);setPending(null)}}>{t('Aplicar troca','Apply change')}</button>
+      </div>
+    </dialog>}
     <div className="wizard-progress-top">
       <p>{optionalStep?t('Detalhes opcionais','Optional details'):t('Peças principais','Main parts')} <strong>{optionalStep?(index-core+1)+'/'+(review-core):essentialsComplete+'/'+core}</strong></p>
       {essentialsComplete===core&&index<review&&<button type="button" className="text-button" onClick={()=>move(review)}>{t('Ir para a revisão','Go to review')}<ArrowRight size={15}/></button>}
@@ -268,10 +305,17 @@ export function BuildWizard({t,build,update,children,onExample,game,target,onGam
         </div>}
         {step.id==='fans'&&<div className="panel wizard-fields"><NumberField label={t('Quantidade de ventoinhas','Number of fans')} value={accessories.fans||null} max={20} onChange={value=>setAccessory({fans:value??0})}/></div>}
         {step.id==='extras'&&<div className="panel wizard-fields"><ModelField label={t('Itens adicionais','Additional items')} example={t('Ex.: placa Wi-Fi','E.g. Wi-Fi card')} value={accessories.extras} onChange={extras=>setAccessory({extras})}/></div>}
-        {(step.id==='psu'||step.id==='case'||step.id==='review')&&<ul className="wizard-validation compat-checks">
-          {validations.filter((_,i)=>step.id==='review'||(step.id==='psu'?i>2:i===1||i===2)).map(([label,status])=><li key={label}>
-            <span>{label}</span><strong className={status}>{status==='pass'?t('Atende','Matches'):status==='fail'?t('Incompatível','Mismatch'):t('A conferir','Needs details')}</strong>
-          </li>)}</ul>}
+        {(step.id==='psu'||step.id==='case'||step.id==='review')&&<section className="wizard-validation">
+          <h3>{t('Conferência antes da compra','Checks before buying')}</h3>
+          <ul className="build-review-list">{validations.filter(item=>step.id==='review'||item.page===index).map(item=><li key={item.id}>
+            <div><strong>{item.label}</strong>
+              {item.status!=='pass'&&<p className="subtle">{item.action}</p>}
+              {item.status!=='pass'&&item.source&&<a className="external" href={item.source} target="_blank" rel="noreferrer">{t('Abrir ficha do fabricante','Open manufacturer specs')} <ArrowUpRight size={14}/></a>}
+              {step.id==='review'&&item.status!=='pass'&&!item.source&&<button className="text-button" type="button" onClick={()=>move(item.page)}>{t('Abrir etapa','Open step')} <ArrowRight size={14}/></button>}
+            </div>
+            <strong className={item.status}>{item.status==='pass'?t('Verificado','Checked'):item.status==='fail'?t('Incompatível','Mismatch'):t('A conferir','Needs review')}</strong>
+          </li>)}</ul>
+        </section>}
         {step.id==='review'&&<><div className="wizard-extra">
           <button type="button" className="secondary" onClick={()=>move(core)}>{t('Conferir fonte, gabinete e outros detalhes','Check power supply, case and other details')} <ArrowRight size={15}/></button>
           <p className="subtle">{t('Etapa opcional para simular jogos. Confira esses componentes antes de comprar.','Optional for checking games. Check these components before buying.')}</p>

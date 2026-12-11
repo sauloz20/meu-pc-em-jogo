@@ -11,13 +11,13 @@ import { Benchmarks, PlayAdvice } from './game-features'
 import { boards, buildReady, emptyBuild, type Build } from './platform'
 import { activeProfileKey, pcProfilesKey, readPCProfiles, samePC, type PCProfile } from './pc-profiles'
 import { UpgradeComparison } from './upgrade-comparison'
+import { CompareBuilds, ShoppingSheet, type SavedBuild } from './build-extras'
 import { optionsForGame } from './plans'
 import { useEntrance } from './entrance'
 import './style.css'
 import './design.css'
 
 type Language = 'pt'|'en'
-type SavedBuild = {id:string;name:string;pc:Build}
 const exampleBuild:Build={...emptyBuild,...examplePC,boardId:'a520m-a-pro',kitId:'DDR4-2x8'}
 const exampleCheckPC:PC={cpu:'Intel Core i5-8400',gpu:'GTX 1650',ram:16,drive:'ssd'}
 const launcherCover = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/9c8b8fd6ebb2c84a1c38541369e6c05db7f1fbe0/ss_9c8b8fd6ebb2c84a1c38541369e6c05db7f1fbe0.1920x1080.jpg?t=1793054556'
@@ -515,6 +515,7 @@ export default function App() {
         {savedBuilds.length>0&&<details className="panel wizard-saved"><summary>{t('Montagens salvas','Saved builds')}</summary>
           <ul>{savedBuilds.map(item=><li key={item.id}><button className="saved-name" onClick={()=>loadBuild(cleanBuild(item.pc))}>{item.name}</button><button className="icon-button" aria-label={t('Excluir ','Delete ')+item.name} onClick={()=>removeBuild(item.id)}><Trash2 size={15}/></button></li>)}</ul>
         </details>}
+        <CompareBuilds t={t} current={buildPC} saved={savedBuilds.map(item=>({...item,pc:cleanBuild(item.pc)}))} target={target}/>
         <BuildWizard key={wizardRevision} t={t} build={buildPC} update={updateBuild} onExample={()=>loadBuild(exampleBuild)}
           game={game} target={target} onGameChange={setGame} onGamePlan={()=>{
             setBuildPath('games')
@@ -529,6 +530,7 @@ export default function App() {
             {notice&&<p className="subtle notice" role="status">{notice}</p>}
             <div className="panel-actions"><ShareButton t={t} screen="build" game={game} target={target} pc={buildPC}/><button className="text-button" onClick={()=>loadBuild(emptyBuild)}>{t('Limpar peças da montagem','Clear build parts')}</button></div>
           </section>
+          <ShoppingSheet t={t} build={buildPC} name={buildName}/>
 
           <section className="panel build-results">
             <div className="panel-title"><span className="tile"><Layers3 size={18}/></span><h2>{t('Jogos para esta montagem','Games for this build')}</h2></div>

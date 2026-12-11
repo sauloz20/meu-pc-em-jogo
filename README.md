@@ -30,6 +30,8 @@ As imagens são servidas pelo CDN da Steam. Marcas e imagens pertencem aos respe
 
 ## Montagem, orçamento e benchmarks
 
+É possível reaproveitar uma placa-mãe do catálogo e uma placa de vídeo, conferir pendências na revisão e gerar uma lista de compra imprimível. A comparação aceita duas montagens e usa os totais de compra preenchidos na mesma moeda. O [roteiro de avaliação com iniciantes](usability-montador.md) descreve as tarefas a validar em sessões com participantes.
+
 O montador guia a escolha por categoria. Depois das peças principais, é possível registrar novas informações sobre cooler, fonte, gabinete, ventoinhas e extras, ou avançar para a revisão. Placa-mãe e RAM são filtradas pelo catálogo inicial de plataformas. Limites publicados e listas de CPU devem ser conferidos na ficha do fabricante, incluindo a revisão da placa e a versão da BIOS. As verificações de gabinete e fonte comparam as declarações inseridas pelo usuário. O planejador usa orçamentos preenchidos pelo usuário e não busca preços de lojas.
 
 Para enviar um benchmark, faça uma análise no site e abra **Benchmarks da comunidade**. O formulário prepara uma issue pública. Revise o conteúdo no GitHub e envie a issue. A lista carrega issues com a etiqueta `benchmark-reviewed` e com configuração, versão do jogo, FPS medido, descrição do teste e link HTTPS da evidência. Na revisão, confirme a cena, a duração, o ray tracing, o upscaling e a geração de quadros usados. Os resultados da comunidade ficam separados da comparação com requisitos oficiais.

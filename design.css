@@ -180,3 +180,31 @@
   .wizard-mobile-example{display:inline-flex}
   .build-wizard:has(.wizard-mobile-example) .wizard-summary>.text-button{display:none}
 }
+
+.reuse-panel,.full-build-compare,.shopping-sheet{margin-bottom:11px}
+:is(.reuse-panel,.full-build-compare,.shopping-sheet)>summary{cursor:pointer;font-size:14px;font-weight:700}
+.reuse-panel .target-options-body>p,.full-build-compare>p,.shopping-sheet>h3{margin:9px 0}
+.full-build-compare>.quick-details{margin-top:10px}
+.compare-costs{display:grid;grid-template-columns:minmax(0,.65fr) repeat(2,minmax(0,1fr));gap:8px}
+.compare-price-result{margin:9px 0;padding:10px;border-left:3px solid var(--lime);background:var(--surface);font-size:13px}
+.compare-price-result p{margin-top:4px}
+.build-review-list{list-style:none;padding:0;margin:0}
+.build-review-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;padding:8px 0;border-top:1px solid var(--border);font-size:13px}
+.build-review-list .text-button{min-height:30px}
+.wizard-validation h3{padding:6px 0}
+.build-change{color:inherit;width:min(440px,calc(100% - 24px))}
+.build-change::backdrop{background:#000a}
+.build-change ul,.shopping-sheet ul{padding-left:20px;font-size:13px;line-height:1.55}
+.shopping-sheet .table-wrap{margin-top:8px}
+@media(max-width:650px){.compare-costs{grid-template-columns:1fr}}
+@media print{
+  body:has(.shopping-sheet[open]){margin:0;background:white;color:black;color-scheme:light}
+  body:has(.shopping-sheet[open]) .site-shell :not(.shopping-sheet,.shopping-sheet *,:has(.shopping-sheet[open])),
+  .shopping-sheet[open] :is(summary,.print-trigger){display:none!important}
+  .site-shell:has(.shopping-sheet[open]),.site-shell :has(.shopping-sheet[open]),.shopping-sheet[open]{
+    display:block!important;width:auto!important;min-height:0!important;margin:0!important;padding:0!important;background:white!important;color:black!important;border:0!important;
+  }
+  .shopping-sheet[open] :is(a,th,td,li){color:black}
+  .shopping-sheet[open] .table-wrap{overflow:visible}
+  .shopping-sheet[open] tr{break-inside:avoid}
+}

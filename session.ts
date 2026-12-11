@@ -38,6 +38,7 @@ export function cleanBuild(value:Partial<Build>) {
     caseLimit:positive(value.caseLimit),gpuLength:positive(value.gpuLength),
     psuWatts:positive(value.psuWatts),requiredWatts:positive(value.requiredWatts),
     psu8pin:cables(value.psu8pin),gpu8pin:cables(value.gpu8pin),
+    reused:value.reused,
   })
 }
 export function getRoute() {
@@ -65,6 +66,7 @@ export function getRoute() {
     psuWatts:Number(url.searchParams.get('psu')),requiredWatts:Number(url.searchParams.get('draw')),
     psu8pin:url.searchParams.has('pci')?Number(url.searchParams.get('pci')):null,
     gpu8pin:url.searchParams.has('gpuPci')?Number(url.searchParams.get('gpuPci')):null,
+    reused:([...(url.searchParams.get('reused')??'').split(',')]).filter(part=>part==='board'||part==='gpu'),
   }):undefined
   return { screen, game, target, shared, sharedBuild }
 }
@@ -73,7 +75,7 @@ export function createShareLink(screen:'test'|'build', gameId:string, target:Tar
   url.hash = screen==='build' ? 'build' : gameId
   const params = new URLSearchParams({res:String(target.resolution),quality:String(target.quality),fps:String(target.fps),cpu:pc.cpu,gpu:pc.gpu,ram:String(pc.ram),drive:pc.drive})
   if(screen==='build'&&'boardId' in pc) {
-    const details={board:pc.boardId,kit:pc.kitId,format:pc.caseFormat,clearance:pc.caseLimit||'',length:pc.gpuLength||'',psu:pc.psuWatts||'',draw:pc.requiredWatts||'',pci:pc.psu8pin,gpuPci:pc.gpu8pin,cooler:pc.accessories.cooler,psuModel:pc.accessories.psu,caseModel:pc.accessories.caseModel,fans:pc.accessories.fans||'',extras:pc.accessories.extras}
+    const details={board:pc.boardId,kit:pc.kitId,format:pc.caseFormat,clearance:pc.caseLimit||'',length:pc.gpuLength||'',psu:pc.psuWatts||'',draw:pc.requiredWatts||'',pci:pc.psu8pin,gpuPci:pc.gpu8pin,cooler:pc.accessories.cooler,psuModel:pc.accessories.psu,caseModel:pc.accessories.caseModel,fans:pc.accessories.fans||'',extras:pc.accessories.extras,reused:pc.reused?.join(',')??''}
     for(const [key,value] of Object.entries(details)) if(value!==''&&value!==null) params.set(key,String(value))
   }
   url.search=params.toString()
