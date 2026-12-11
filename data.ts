@@ -85,7 +85,7 @@ export const games: Game[] = [
     image:'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1174180/header.jpg',
     store:'https://store.steampowered.com/app/1174180/', source:'https://store.steampowered.com/app/1174180/',
     space:150, ssd:false,
-    minimum:{cpu:['Intel Core i5-2500K','AMD FX-6300'],gpu:['GTX 770 2 GB','Radeon R9 280'],ram:8},
+    minimum:{cpu:['Intel Core i5-2500K','AMD FX-6300'],gpu:['GTX 770 2 GB','Radeon R9 280'],gpuText:'GeForce GTX 770 2 GB / Radeon R9 280 3 GB',ram:8},
     recommended:{cpu:['Intel Core i7-4770K','AMD Ryzen 5 1500X'],gpu:['GTX 1060 6 GB','Radeon RX 480 4 GB'],ram:12}, profiles:[] },
   { id:'ea-sports-fc-26', name:'EA SPORTS FC 26', genre:['Esportes','Sports'],
     image:'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/3405690/2d96aa1b06e453cd62dae9029d412f19e61932c3/header.jpg',

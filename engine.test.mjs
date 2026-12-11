@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { analyze, catalogStatus } from './engine.ts'
 import { emptyPC, examplePC, games } from './data.ts'
+import { compareRequirementModels } from './requirement-comparison.ts'
 
 const game = id => games.find(item => item.id === id)
 const forza = game('forza-horizon-6')
@@ -27,6 +28,27 @@ assert.equal(analyze(fc,fcReference,{...low1080,quality:1}).verdict,'aligned')
 assert.equal(analyze(redDead,examplePC,low1080).verdict,'unknown')
 assert.equal(analyze(redDead,examplePC,low1080).recommended.gpu,'unknown')
 assert.equal(games.length,24)
+const minimumCPU = compareRequirementModels('cpu','AMD Ryzen 5 5500',redDead.minimum.cpu)
+const cinebench = minimumCPU.find(row=>row.reference==='Intel Core i5-2500K')
+assert.equal(cinebench.metric,'cinebench-r23')
+assert.equal(Math.round(cinebench.difference),347)
+assert.equal(minimumCPU.find(row=>row.reference==='AMD FX-6300').metric,'cores')
+assert(Math.round(compareRequirementModels('cpu','Intel Core i5-2500K',['AMD Ryzen 5 5500'])[0].difference)<0)
+const recommendedCPU = compareRequirementModels('cpu','AMD Ryzen 5 5500',redDead.recommended.cpu)
+assert.equal(Math.round(recommendedCPU.find(row=>row.reference==='AMD Ryzen 5 1500X').difference),34)
+assert.equal(Math.round(compareRequirementModels('gpu','Radeon RX 580 2048SP',redDead.minimum.gpu).find(row=>row.reference==='Radeon R9 280').difference),14)
+assert.equal(compareRequirementModels('gpu','Radeon RX 580 2048SP',redDead.recommended.gpu).find(row=>row.reference==='Radeon RX 480 4 GB').difference,undefined)
+assert.equal(compareRequirementModels('gpu','RTX 4060 (Laptop)',['RTX 4060'])[0].sameModel,false)
+assert.equal(compareRequirementModels('gpu','GTX 770 2 GB',['GTX 770 2 GB'])[0].sameModel,true)
+for (const {minimum,recommended,profiles} of games) {
+  for (const sheet of [minimum,recommended,...profiles.map(profile=>profile.requirements)].filter(Boolean)) {
+    for (const kind of ['cpu','gpu']) {
+      const rows = compareRequirementModels(kind,examplePC[kind],sheet[kind])
+      assert.deepEqual(rows.map(row=>row.reference),[...new Set(sheet[kind])])
+      assert(rows.every(row=>row.difference===undefined||Number.isFinite(row.difference)))
+    }
+  }
+}
 assert.deepEqual(games.filter(game=>game.steamRank<=10).map(game=>game.steamRank),[1,2,3,4,5,6,7,8,9,10])
 assert.equal(catalogStatus(game('counter-strike-2'),examplePC,high1080),'unknown')
 assert.equal(catalogStatus(game('pubg-battlegrounds'),{...examplePC,cpu:'AMD Ryzen 5 1600',gpu:'Radeon RX 580 4 GB'},high1080),'recommended')

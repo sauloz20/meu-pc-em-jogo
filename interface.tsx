@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Activity, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUpRight, Bookmark, Check, ChevronDown, CircleHelp, Cpu, Gamepad2, Globe2, Layers3, Link2, ListFilter, Play, Search, Trash2 } from 'lucide-react'
 import { emptyPC, examplePC, games, type Game, type PC, type Target } from './data'
-import { analyze, assess, catalogStatus, completePC, sameTarget, type CatalogStatus, type Part, type Status } from './engine'
+import { analyze, catalogStatus, completePC, sameTarget, type CatalogStatus, type Part } from './engine'
 import { cleanBuild, createShareLink, defaultGame, defaultTarget, getRoute, read, restorePC, save, steamRanking, type Screen } from './session'
 import { CatalogControls, Favorite, GameCover, PartsFields, Select, TargetOptions, memoryLabel, missingParts, partLabels, statusLabels, storageLabel, targetLabel, type CatalogFilter, type Translate } from './ui'
 import { PartPicker } from './part-picker'
@@ -18,6 +18,7 @@ import './style.css'
 import './design.css'
 
 const HardwareComparison=lazy(()=>import('./hardware-comparison'))
+const RequirementsPanel=lazy(()=>import('./requirements-panel'))
 type Language = 'pt'|'en'
 const exampleBuild:Build={...emptyBuild,...examplePC,boardId:'a520m-a-pro',kitId:'DDR4-2x8'}
 const exampleCheckPC:PC={cpu:'Intel Core i5-8400',gpu:'GTX 1650',ram:16,drive:'ssd'}
@@ -51,41 +52,6 @@ function ShareButton({t,screen,game,target,pc}: {t:Translate;screen:'test'|'buil
   </div>
 }
 
-function RequirementsTable({t,game,pc,target}: {t:Translate;game:Game;pc:PC;target:Target}) {
-  const profile = game.profiles.find(option=>sameTarget(option,target))
-  const [level,setLevel] = useState('minimum')
-  const requirement = (level==='recommended' ? game.recommended : level==='profile' ? profile?.requirements : undefined) ?? game.minimum
-  const checks = assess(game,pc,requirement)
-  const label = partLabels(t)
-  const descriptions:Record<Part,string> = {
-    cpu:requirement.cpuText ?? (requirement.cpu.join(' / ') || '—'),
-    gpu:requirement.gpuText ?? (requirement.gpuRule==='any' ? t('Qualquer GPU','Any GPU') : requirement.gpu.join(' / ') || '—'),
-    ram:memoryLabel(requirement.ram),
-    drive:storageLabel(requirement.space ?? game.space)+(
-      requirement.driveSpec==='nvme'?' · SSD NVMe':
-      requirement.driveSpec==='directstorage'?' · SSD (DirectStorage)':
-      requirement.driveSpec==='hdd7200-or-ssd'?' · HDD 7200 RPM / SSD':
-      (game.ssd || requirement.ssd)?t(' · SSD obrigatório',' · SSD required'):game.ssdSuggested?t(' · SSD recomendado',' · SSD recommended'):''),
-  }
-  const resultText:Record<Status,string>={pass:t('Atende','Meets'),fail:t('Abaixo','Below'),unknown:t('Sem confirmação','Unconfirmed')}
-  return <div className="requirements">
-    <div className="requirements-head"><h3>{t('Requisitos oficiais de Windows','Official Windows requirements')}</h3>
-      <div className="switch" role="group" aria-label={t('Nível dos requisitos','Requirement level')}>
-        <button aria-pressed={level==='minimum'} onClick={()=>setLevel('minimum')}>{t('Mínimo','Minimum')}</button>
-        {game.recommended&&<button aria-pressed={level==='recommended'} onClick={()=>setLevel('recommended')}>{t('Recomendado','Recommended')}</button>}
-        {profile&&<button aria-pressed={level==='profile'} onClick={()=>setLevel('profile')}>{t('Meta atual','Current target')}</button>}
-      </div></div>
-    <div className="table-wrap"><table><thead><tr><th>{t('Peça','Part')}</th><th>{t('Referência do jogo','Game requirement')}</th><th>{t('Seu PC','Your PC')}</th></tr></thead><tbody>
-      {(['cpu','gpu','ram','drive'] as Part[]).map(part=><tr key={part}><th scope="row">{label[part]}</th><td>{descriptions[part]}</td><td className={checks[part]}>{part==='drive'&&!(game.ssd||requirement.ssd||requirement.driveSpec)?'-':resultText[checks[part]]}</td></tr>)}
-    </tbody></table></div>
-    <p className="subtle">{t('Confira também o espaço livre, o Windows, os drivers e os demais requisitos da fonte.','Also check available space, Windows, drivers, and the other requirements in the source.')}</p>
-    <div className="panel-actions">
-      <a className="external" href={level==='profile'?game.source:game.requirementsSource ?? game.source} target="_blank" rel="noreferrer">{t('Consultar ficha oficial','View official specs')} <ArrowUpRight size={15}/></a>
-      <a className="external" href={game.store} target="_blank" rel="noreferrer">{t('Página na Steam','Steam page')} <ArrowUpRight size={15}/></a>
-    </div>
-  </div>
-}
-
 function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavorite,openCompare,resultRun}: {
   t:Translate;game:Game;pc:PC;target:Target;setTarget:(target:Target)=>void;tryTarget:(target:Target)=>void;
   favorite:boolean;toggleFavorite:()=>void;openCompare:(candidate?:PC)=>void;resultRun:number|null
@@ -101,7 +67,7 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
     recommended:t('Suas peças correspondem ao recomendado','Your parts match the recommended specs'),
     minimum:t('Suas peças correspondem ao mínimo','Your parts match the minimum specs'),
     below:t('Seu PC fica abaixo do mínimo','Your PC falls below the minimum specs'),
-    unknown:t('Ainda faltam dados para concluir','More data is needed for a result'),
+    unknown:t('Compare suas peças com a ficha do jogo','Compare your parts with the game requirements'),
   }
   const part = partLabels(t)
   const needed = (['gpu','cpu','ram','drive'] as const).filter(item=>result.checks[item]==='fail')
@@ -120,25 +86,10 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
     result.verdict==='minimumGap' ? t('Abaixo do requisito mínimo — ','Below the minimum requirement — ')+gaps+'.' :
     result.verdict==='aligned' ? t('Meta publicada pelo estúdio — ','Publisher’s target — ')+requested+'.' :
     result.verdict==='targetGap' ? t('Abaixo do perfil oficial para ','Below the official profile for ')+requested+' — '+gaps+'.' :
-    t('Ainda não dá para confirmar o desempenho em ','Performance is still unconfirmed at ')+requested+'.'
+    t('FPS sem confirmação em ','FPS unconfirmed at ')+requested+'.'
   const hasPublishedTarget = Boolean(result.profile)
   const outsideProfile = !hasPublishedTarget
   const actionable = result.verdict==='minimumGap' || result.verdict==='targetGap'
-  const useRecommended=outsideProfile&&fit==='recommended'&&Boolean(game.recommended)
-  const summaryRequirements=useRecommended?game.recommended!:result.requirements
-  const summaryChecks=useRecommended?result.recommended!:result.checks
-  const summaryLevel=useRecommended?t('Ficha recomendada','Recommended specs'):
-    result.profile&&result.verdict!=='minimumGap'?t('Perfil da meta','Target profile'):t('Ficha mínima','Minimum specs')
-  const unknownReason=(item:Part)=>{
-    if(item==='cpu'||item==='gpu') return summaryRequirements[item].length
-      ? t('O estúdio não lista este modelo. Ainda não dá para saber se atende.','The studio does not list this model. We cannot tell if it meets the requirement.')
-      : t('A ficha não lista modelos comparáveis para este campo','The spec sheet has no comparable listed models for this field')
-    if(item==='ram') return t('Quantidade não publicada na ficha','Memory amount absent from the spec sheet')
-    return summaryRequirements.driveSpec==='nvme'?t('Confirme se o SSD é NVMe','Check whether the SSD is NVMe'):
-      summaryRequirements.driveSpec==='directstorage'?t('Confirme a compatibilidade com DirectStorage','Check DirectStorage compatibility'):
-      summaryRequirements.driveSpec==='hdd7200-or-ssd'&&pc.drive==='hdd'?t('Confirme se o HD é de 7.200 RPM','Check whether the HDD runs at 7,200 RPM'):
-      t('Informe o tipo de disco','Enter the drive type')
-  }
   const tone = actionable?'minimumGap':['aligned','recommended','minimum'].includes(fit)?'aligned':fit
   const title = result.verdict==='targetGap'?t('Uma peça fica abaixo do requisito da meta','A component falls below the target requirements'):
     alternative?t('Seu PC atende a um perfil mais leve','Your PC meets a lighter profile'):titles[fit]
@@ -162,7 +113,7 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
         </button>:referenceUpgrade?<div>
           <button className="primary" type="button" onClick={()=>openCompare(referenceUpgrade.next)}>{t('Comparar com ','Compare with ')}{referenceUpgrade.partLabel} <ArrowRight size={16}/></button>
           <p className="subtle">{t('Esta opção atende ao requisito de ','This option meets the requirement for ')}{part[referenceUpgrade.part].toLowerCase()}.</p>
-        </div>:fit!=='aligned'&&<p className="subtle">{t('A ficha disponível não confirma qual troca resolveria essa meta.','The available specs do not confirm which upgrade would meet this target.')}</p>}
+        </div>:null}
         {!alternative&&!referenceUpgrade&&game.profiles.length>0&&outsideProfile&&<button type="button" className="text-button" onClick={()=>{
           const settings=document.getElementById('published-game-settings')
           settings?.focus({preventScroll:true})
@@ -170,34 +121,24 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,favorite,toggleFavori
         }}>{t('Ver configurações do estúdio','See publisher settings')} <ArrowDown size={15}/></button>}
       </div>}
       <TargetOptions t={t} target={target} onChange={setTarget}/>
-      {resultRun!==null&&<div className="diagnosis-panel">
-        <h3>{t('O que foi conferido','What we checked')} <small>{summaryLevel}</small></h3>
-        <ul className="diagnosis-list">{(['cpu','gpu','ram','drive'] as const).map(item=>{
-          const check=summaryChecks[item]
-          const optional=item==='drive'&&!game.ssd&&!summaryRequirements.ssd&&!summaryRequirements.driveSpec
-          return <li key={item}><strong>{part[item]}</strong><span className={optional?'':check}>
-            {optional?t('Tipo de disco sem exigência nesta ficha','No drive type required in these specs'):
-              check==='pass'?t('Confere com o requisito','Matches this requirement'):
-              check==='fail'?t('Abaixo do requisito','Below this requirement'):unknownReason(item)}
-          </span></li>
-        })}</ul>
-        {game.profiles.length>0&&<div className="diagnosis-profiles" id="published-game-settings" tabIndex={-1}>
+      <Suspense fallback={<p className="subtle" role="status">{t('Carregando requisitos…','Loading requirements…')}</p>}>
+        <RequirementsPanel key={game.id} t={t} game={game} pc={pc} target={target}/>
+      </Suspense>
+      {resultRun!==null&&game.profiles.length>0&&<div className="diagnosis-panel diagnosis-profiles" id="published-game-settings" tabIndex={-1}>
           <h3>{t('Configurações divulgadas pelo estúdio','Settings published by the studio')}</h3>
           <div className="panel-actions">{game.profiles.map(profile=><button key={targetLabel(t,profile)} type="button" className="secondary"
             aria-pressed={sameTarget(profile,target)} onClick={()=>tryTarget({resolution:profile.resolution,quality:profile.quality,fps:profile.fps})}>{targetLabel(t,profile)}</button>)}</div>
-        </div>}
       </div>}
       {resultRun!==null&&<div className="result-next">
         <PlayAdvice t={t} game={game} pc={pc} target={target} apply={tryTarget} compare={openCompare}/>
         <button className="secondary" onClick={()=>openCompare()}><ArrowLeftRight size={17}/>{t('Comparar upgrades','Compare upgrades')}</button>
       </div>}
-      <details className="quick-details result-details" key={game.id}><summary><ListFilter size={16}/><span>{t('Ver detalhes técnicos','See technical details')}</span><ChevronDown size={16}/></summary>
+      {(game.notes||(resultRun!==null&&actionable&&needed.length>0))&&<details className="quick-details result-details" key={game.id}><summary><ListFilter size={16}/><span>{t('Ver detalhes técnicos','See technical details')}</span><ChevronDown size={16}/></summary>
         {game.notes&&<p className="subtle">{game.notes[t('pt','en')==='pt'?0:1]}</p>}
         <p className="subtle">{t('A comparação usa a ficha oficial. O FPS real depende das condições do teste.','The comparison uses official specs. Actual FPS depends on test conditions.')}</p>
         {resultRun!==null&&actionable&&needed.length>0&&<div className="upgrade-callout"><h3>{t('O que precisa mudar','What needs to change')}</h3>
           <ul>{needed.map(item=><li key={item}><strong>{part[item]}</strong><span>{t('Seu PC: ','Your PC: ')}{installed[item]} · {result.verdict==='minimumGap'?t('O jogo pede: ','The game requires: '):t('Para esta meta: ','For this target: ')}{candidates[item]}</span></li>)}</ul></div>}
-        <RequirementsTable key={requested} t={t} game={game} pc={pc} target={target}/>
-      </details>
+      </details>}
       <Benchmarks key={game.id} t={t} game={game} pc={pc} target={target}/>
       {resultRun!==null&&<div className="panel-actions"><ShareButton t={t} screen="test" game={game} target={target} pc={pc}/></div>}
     </div>
