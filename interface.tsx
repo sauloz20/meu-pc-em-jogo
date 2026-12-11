@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Activity, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUpRight, Bookmark, Check, ChevronDown, CircleHelp, Cpu, Gamepad2, Globe2, Layers3, Link2, ListFilter, Play, Search, Trash2 } from 'lucide-react'
 import { emptyPC, examplePC, games, type Game, type PC, type Target } from './data'
 import { analyze, assess, catalogStatus, completePC, sameTarget, type CatalogStatus, type Part, type Status } from './engine'
@@ -17,6 +17,7 @@ import { useEntrance } from './entrance'
 import './style.css'
 import './design.css'
 
+const HardwareComparison=lazy(()=>import('./hardware-comparison'))
 type Language = 'pt'|'en'
 const exampleBuild:Build={...emptyBuild,...examplePC,boardId:'a520m-a-pro',kitId:'DDR4-2x8'}
 const exampleCheckPC:PC={cpu:'Intel Core i5-8400',gpu:'GTX 1650',ram:16,drive:'ssd'}
@@ -278,7 +279,8 @@ export default function App() {
     if (next==='test' && candidate && completePC(candidate)) runCheck(selected ?? game,candidate,nextTarget)
     else setCheck(null)
     const url = new URL(location.pathname,location.origin)
-    url.hash = next==='test' ? selected?.id ?? game.id : next==='build'?'build':''
+    url.hash = next==='test' ? selected?.id ?? game.id : next==='build'||next==='compare'?next:''
+    if(next==='compare'&&screen==='compare') return
     if(url.href!==location.href) history.pushState(null,'',url)
     viewportScroll()
     if(candidate&&next==='test') focusResult()
@@ -403,11 +405,12 @@ export default function App() {
   return <div className={'site-shell screen-'+screen}>
     <header className="header"><div className="wrap top">
       <a className="brand" href="./" onClick={event=>{event.preventDefault();navigate('home')}}><span className="logo"><Gamepad2 size={22}/></span>Meu PC <span>em Jogo</span></a>
-      <nav aria-label={t('Navegação principal','Main navigation')}><button onClick={goCatalog}><Gamepad2 size={17}/>{t('Jogos','Games')}</button><button aria-current={screen==='test'?'page':undefined} onClick={()=>navigate('test')}><Activity size={17}/>{t('Testar PC','Check PC')}</button><button aria-current={screen==='build'?'page':undefined} onClick={()=>navigate('build')}><Cpu size={17}/>{t('Montar PC','Build PC')}</button></nav>
+      <nav aria-label={t('Navegação principal','Main navigation')}><button onClick={goCatalog}><Gamepad2 size={17}/>{t('Jogos','Games')}</button><button aria-current={screen==='test'?'page':undefined} onClick={()=>navigate('test')}><Activity size={17}/>{t('Testar PC','Check PC')}</button><button aria-current={screen==='build'?'page':undefined} onClick={()=>navigate('build')}><Cpu size={17}/>{t('Montar PC','Build PC')}</button><button aria-current={screen==='compare'?'page':undefined} onClick={()=>navigate('compare')}><ArrowLeftRight size={17}/>{t('Comparar peças','Compare hardware')}</button></nav>
       <button className="language" onClick={()=>{const next=language==='pt'?'en':'pt';setLanguage(next);save('mpj-language',next)}} aria-label={t('Mudar para inglês','Switch to Portuguese')}><Globe2 size={16}/>{language.toUpperCase()}</button>
     </div></header>
 
     <main className="wrap" ref={screenAnimation}>
+      {screen==='compare'&&<Suspense fallback={<p className="screen-intro" role="status">{t('Carregando o comparador…','Loading hardware comparison…')}</p>}><HardwareComparison t={t}/></Suspense>}
       {screen==='home'&&<>
         <section className="hero">
           <div className="hero-copy">

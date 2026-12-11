@@ -1,6 +1,6 @@
 import { CPUs, GPUs, emptyPC, games, type PC, type Target } from './data'
 import { emptyAccessories, normalizeBuild, type Build, type Format } from './platform'
-export type Screen = 'home' | 'test' | 'build'
+export type Screen = 'home' | 'test' | 'build' | 'compare'
 export const ramChoices = [4,8,12,16,24,32,48,64,96,128]
 export const resolutions = [720,1080,1440,2160]
 export const frameRates = [30,60,90,120,144,165,240]
@@ -45,7 +45,7 @@ export function getRoute() {
   const url = new URL(location.href)
   const id = url.hash.slice(1)
   const game = games.find(item=>item.id===id)
-  const screen: Screen = id==='build' ? 'build' : game || id==='test' || id==='simulator' || id==='result' ? 'test' : 'home'
+  const screen: Screen = id==='compare' ? 'compare' : id==='build' ? 'build' : game || id==='test' || id==='simulator' || id==='result' ? 'test' : 'home'
   const resolution = Number(url.searchParams.get('res'))
   const fps = Number(url.searchParams.get('fps'))
   const q = url.searchParams.get('quality')

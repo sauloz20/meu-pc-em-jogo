@@ -8,6 +8,10 @@
 
 Os dez primeiros jogos da lista consultada em 9 de dezembro de 2026 fazem parte do catálogo. O ranking exibido é uma captura dessa data. Consulte a [Steam](https://store.steampowered.com/charts/mostplayed) para a ordem ao vivo.
 
+## Comparar peças
+
+A aba compara dois processadores ou duas placas de vídeo. As especificações vêm das bases listadas em **Catálogo de hardware**. Os índices normalizados vêm do CalculateBottleneck v2.4 e são indicativos. Os dados são ligados pela variante do modelo. Campos sem referência ficam em branco na tabela e não geram diferença numérica. Para atualizar as fichas, execute `node generate-comparison.mjs <pasta>` com as mesmas fontes da geração do catálogo.
+
 ## Rodar localmente
 
 Com Node.js 24 ou superior:
