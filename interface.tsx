@@ -324,10 +324,9 @@ export default function App() {
     <main className="wrap" ref={screenAnimation}>
       {screen==='home'&&<>
         <section className="hero">
-          <img className="hero-scene" src={launcherCover} alt="" fetchPriority="high"/>
           <div className="hero-copy">
-            <h1 data-page-enter>{t('Seu PC roda o jogo que ','Can your PC run the game ')}<em>{t('você quer jogar?','you want to play?')}</em></h1>
-            <div className="home-choices grid gap-2.5 sm:grid-cols-2">
+            <h1 data-page-enter>{t('Seu PC roda','Can your PC run')}<br/><em>{t('esse jogo?','this game?')}</em></h1>
+            <div className="home-choices grid gap-0">
               <button className="home-choice home-choice-primary" onClick={()=>navigate('test')}>
                 <span className="home-choice-icon"><Activity size={20}/></span><span><strong>{t('Testar meu PC','Check my PC')}</strong><small>{t('Já tenho um PC. Quero saber como ele roda um jogo.','I have a PC and want to see how it runs a game.')}</small></span><ArrowRight size={17}/>
               </button>
@@ -337,9 +336,13 @@ export default function App() {
             </div>
             <button className="text-button home-example" onClick={()=>navigate('test',defaultGame,exampleCheckPC,true)}><Play size={15}/>{t('Experimentar com um PC de exemplo','Try with an example PC')} <ArrowRight size={15}/></button>
           </div>
-          <div className="spotlight" data-page-enter>
-            <div className="spotlight-body"><p className="kicker"><span className="dot"/>{t('DESTAQUE DA STEAM','STEAM SPOTLIGHT')}</p><h2>Counter-Strike 2</h2><button className="spotlight-link" onClick={()=>navigate('test',byId('counter-strike-2'))}>{t('Ver requisitos','Check requirements')} <ArrowUpRight size={17}/></button></div>
-          </div>
+          <figure className="spotlight" data-page-enter>
+            <div className="spotlight-frame"><img className="hero-scene" src={launcherCover} alt="" fetchPriority="high"/></div>
+            <figcaption className="spotlight-body">
+              <div><p className="kicker">{t('DESTAQUE DA STEAM','STEAM SPOTLIGHT')}</p><h2>Counter-Strike 2</h2></div>
+              <button className="spotlight-link" onClick={()=>navigate('test',byId('counter-strike-2'))}>{t('Ver requisitos','Check requirements')} <ArrowUpRight size={17}/></button>
+            </figcaption>
+          </figure>
         </section>
         <section id="catalog" className="section catalog">
           <div className="section-head"><h2>{t('Explore os jogos','Explore the games')}</h2><a className="external" href={steamRanking} target="_blank" rel="noreferrer">{t('Ranking ao vivo na Steam','Live Steam ranking')} <ArrowUpRight size={15}/></a></div>
