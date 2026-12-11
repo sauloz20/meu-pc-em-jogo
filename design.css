@@ -167,3 +167,16 @@
 .wizard-extra p{margin-top:5px}
 .benchmark-submit{margin-top:10px}
 @media(max-width:740px){.hero-search input{font-size:16px}}
+
+.build-start-help{margin:-6px 0 15px}
+.wizard-guide{margin:0 0 13px;padding:10px 12px;border-left:3px solid var(--lime);background:var(--ink)}
+.wizard-guide>p{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.55}
+.wizard-guide>p svg{flex:none;margin-top:2px;color:var(--lime)}
+.wizard-guide .panel-actions{margin-top:5px}
+.wizard-reference-filter{display:flex;align-items:center;gap:7px;margin:0 0 9px;font-size:12px}
+.wizard-card-info .wizard-card-guide{color:var(--lime)}
+.wizard-mobile-example{display:none}
+@media(max-width:650px){
+  .wizard-mobile-example{display:inline-flex}
+  .build-wizard:has(.wizard-mobile-example) .wizard-summary>.text-button{display:none}
+}

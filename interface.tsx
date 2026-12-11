@@ -506,12 +506,20 @@ export default function App() {
           <button type="button" className="secondary" aria-pressed={buildPath==='games'} onClick={()=>setBuildPath('games')}>{t('Montar a partir dos meus jogos','Build around my games')}</button>
           <button type="button" className="secondary" aria-pressed={buildPath==='manual'} onClick={()=>setBuildPath('manual')}>{t('Escolher peça por peça','Choose parts one at a time')}</button>
         </div>
-        <div hidden={buildPath!=='games'}><BuildPlanner t={t} target={target} setTarget={setTarget} apply={loadBuild}/></div>
+        <p className="subtle build-start-help">{t('Primeiro PC? Comece pelos jogos para ver conjuntos de peças. Se já tem alguma peça em mente, escolha uma por vez.','First PC? Start with your games to see parts lists. If you already have a part in mind, choose one at a time.')}</p>
+        <div hidden={buildPath!=='games'}><BuildPlanner t={t} target={target} setTarget={setTarget} apply={(build,game)=>{
+          if(game) setGame(game)
+          loadBuild(build)
+        }}/></div>
         <div hidden={buildPath!=='manual'}>
         {savedBuilds.length>0&&<details className="panel wizard-saved"><summary>{t('Montagens salvas','Saved builds')}</summary>
           <ul>{savedBuilds.map(item=><li key={item.id}><button className="saved-name" onClick={()=>loadBuild(cleanBuild(item.pc))}>{item.name}</button><button className="icon-button" aria-label={t('Excluir ','Delete ')+item.name} onClick={()=>removeBuild(item.id)}><Trash2 size={15}/></button></li>)}</ul>
         </details>}
-        <BuildWizard key={wizardRevision} t={t} build={buildPC} update={updateBuild} onExample={()=>loadBuild(exampleBuild)}>
+        <BuildWizard key={wizardRevision} t={t} build={buildPC} update={updateBuild} onExample={()=>loadBuild(exampleBuild)}
+          game={game} target={target} onGameChange={setGame} onGamePlan={()=>{
+            setBuildPath('games')
+            requestAnimationFrame(()=>document.getElementById('game-build-title')?.focus())
+          }}>
           {readyToBuild&&<div className="panel build-test-cta">
             <div><h3>{t('Veja como a montagem roda um jogo','See how this build runs a game')}</h3><p>{t('As peças já estarão preenchidas no teste.','Your parts will already be filled in.')}</p></div>
             <button className="primary" type="button" onClick={()=>navigate('test',game,buildPC)}><Gamepad2 size={17}/>{t('Testar esta montagem em um jogo','Check this build against a game')}<ArrowRight size={16}/></button>
