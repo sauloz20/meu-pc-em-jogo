@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { ChevronDown, Cpu, HardDrive, Heart, Layers3, MemoryStick, Search, SlidersHorizontal } from 'lucide-react'
+import { ChevronDown, Cpu, HardDrive, Layers3, MemoryStick, Search, SlidersHorizontal } from 'lucide-react'
 import { CPUs, GPUs, type CPU, type Game, type GPU, type PC, type Target } from './data'
 import { type CatalogStatus, type Part } from './engine'
 import { frameRates, ramChoices, resolutions } from './session'
@@ -96,7 +96,9 @@ export function GameCover({game}: {game:Game}) {
   return <div className="game-cover"><img src={game.image} alt="" loading="lazy" onError={event=>{event.currentTarget.hidden=true}}/></div>
 }
 export function Favorite({t,name,active,toggle}: {t:Translate;name:string;active:boolean;toggle:()=>void}) {
-  return <button type="button" className="icon-button favorite" aria-pressed={active} aria-label={t('Favoritar ','Favorite ')+name} onClick={toggle}><Heart size={17} fill={active?'currentColor':'none'}/></button>
+  return <button type="button" className="favorite" aria-pressed={active} aria-label={t('Favoritar ','Favorite ')+name} onClick={toggle}>
+    {active?t('Salvo','Saved'):t('Salvar','Save')}
+  </button>
 }
 export type CatalogFilter = 'all' | 'steam' | 'free' | 'favorites'
 export function CatalogControls({t,query,setQuery,filter,setFilter,children,steamLabel}: {t:Translate;query:string;setQuery:(query:string)=>void;filter:CatalogFilter;setFilter:(filter:CatalogFilter)=>void;children?:ReactNode;steamLabel?:string}) {

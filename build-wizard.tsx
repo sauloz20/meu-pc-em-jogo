@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, CircleHelp, ClipboardList, Cpu, Fan, HardDrive, Layers3, ListChecks, MemoryStick, Plus, Search, Server, Wrench, Zap } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, CircleHelp, ClipboardList, Cpu, Fan, HardDrive, Layers3, ListChecks, MemoryStick, Search, Server, Wrench, Zap } from 'lucide-react'
 import { games, GPUs, type Game, type GPU, type Target } from './data'
 import { sameTarget } from './engine'
 import { cpuInfo, gpuInfo, nameMatches } from './hardware-catalog'
@@ -40,12 +40,11 @@ function ModelField({label,value,example,onChange}: {label:string;value:string;e
   return <label className="plain-field">{label}<input maxLength={100} value={value} placeholder={example} onChange={event=>onChange(event.target.value)}/></label>
 }
 
-function ComponentCatalog({t,cards,selected,step}: {t:Translate;cards:CatalogCard[];selected:string;step:typeof steps[number]}) {
+function ComponentCatalog({t,cards,selected}: {t:Translate;cards:CatalogCard[];selected:string}) {
   const [query,setQuery]=useState('')
   const [brand,setBrand]=useState('')
   const [limit,setLimit]=useState(24)
   const [referencesOnly,setReferencesOnly]=useState(false)
-  const Icon=step.icon
   const brands=[...new Set(cards.map(card=>card.family).filter(Boolean))]
   const hasReferences=cards.some(card=>card.guide)
   const shown=cards.filter(card=>
@@ -63,10 +62,9 @@ function ComponentCatalog({t,cards,selected,step}: {t:Translate;cards:CatalogCar
       {t('Mostrar só as opções destacadas para esta etapa','Show only highlighted options for this step')}</label>}
     <div className="wizard-cards">{shown.slice(0,limit).map(card=><article key={card.id} className={'wizard-card'+(card.id===selected?' is-selected':'')}>
       <button className="wizard-card-button" type="button" aria-pressed={card.id===selected} onClick={card.choose}>
-        <span className="wizard-card-icon"><Icon size={24}/></span>
         <span className="wizard-card-info">{card.tag&&<small>{card.tag}</small>}<strong>{card.title}</strong><span>{card.meta}</span>
           {card.guide&&<span className="wizard-card-guide">{card.guide}</span>}</span>
-        <span className="wizard-card-action">{card.id===selected?<Check size={16}/>:<Plus size={16}/>}
+        <span className="wizard-card-action">
           {card.id===selected?t('Selecionada','Selected'):t('Selecionar','Select')}</span>
       </button>
       {card.source&&<a className="external" href={card.source} target="_blank" rel="noreferrer">{t('Ficha do fabricante','Manufacturer specs')} <ArrowUpRight size={13}/></a>}
@@ -101,7 +99,6 @@ export function BuildWizard({t,build,update,children,onExample,game,target,onGam
   const activeStep=useRef<HTMLButtonElement>(null)
   const sectionTitle=useId()
   const accessories = build.accessories
-  const Icon=step.icon
   const set = (fields:Partial<Build>)=>{
     const next=updatePlatform(build,fields)
     if(affectedBuildParts(build,next).length) setPending(next)
@@ -256,7 +253,6 @@ export function BuildWizard({t,build,update,children,onExample,game,target,onGam
     <div className="wizard-layout">
       <section ref={stageAnimation} className="wizard-main" aria-labelledby={sectionTitle}>
         <header className="wizard-section-head">
-          <span className="wizard-title-icon"><Icon size={22}/></span>
           <div><h2 id={sectionTitle} ref={heading} tabIndex={-1}>{labels(step,t)}</h2><p>{advice}</p></div>
         </header>
         <div className="wizard-guide" key={step.id}>
@@ -281,7 +277,7 @@ export function BuildWizard({t,build,update,children,onExample,game,target,onGam
           <summary><ListChecks size={16}/><span>{t('Minhas peças','My parts')} · {essentialsComplete}/{core}</span></summary>
           <ul>{componentNames.slice(0,core).map((name,position)=><li key={steps[position].id}><span>{labels(steps[position],t)}</span><strong>{name||t('A selecionar','Not selected')}</strong></li>)}</ul>
         </details>
-        {index<core&&<ComponentCatalog key={step.id} t={t} cards={cards} selected={selected} step={step}/>}
+        {index<core&&<ComponentCatalog key={step.id} t={t} cards={cards} selected={selected}/>}
         {step.id==='board'&&board&&<p className="subtle wizard-notice">{t('Antes de comprar, confira a versão de BIOS exigida pelo processador.','Before buying, check the BIOS version required by the processor.')}</p>}
         {step.id==='cooler'&&<div className="panel wizard-fields"><ModelField label={t('Modelo do cooler','Cooler model')} example={t('Ex.: cooler que acompanha o processador','E.g. cooler included with processor')} value={accessories.cooler} onChange={cooler=>setAccessory({cooler})}/></div>}
         {step.id==='psu'&&<div className="panel wizard-fields">
