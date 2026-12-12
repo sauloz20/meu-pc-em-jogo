@@ -8,7 +8,7 @@ export type CatalogStatus = 'incomplete' | 'aligned' | 'recommended' | 'minimum'
 const unsupportedForza = new Set(['GTX 770 2 GB','Radeon R9 280','Radeon HD 7790 2 GB','Radeon R7 370 2 GB','Radeon R9 290',
   'GTX 950','GTX 960','GTX 960 2 GB','GTX 960 4 GB','GTX 970','GTX 1050 Ti','GTX 1060','GTX 1060 3 GB','GTX 1060 6 GB',
   'GTX 1070','GTX 1070 Ti','GTX 1080','GTX 1080 Ti','Radeon RX 470','Radeon RX 470 4 GB','Radeon RX 480','Radeon RX 480 4 GB',
-  'Radeon RX 570','Radeon RX 570 4 GB','Radeon RX 580','Radeon RX 580 4 GB','Radeon RX 580 8 GB','Radeon RX Vega 56'])
+  'Radeon RX 570','Radeon RX 570 4 GB','Radeon RX 580','Radeon RX 580 4 GB','Radeon RX 580 8 GB','Radeon RX 580 2048SP','Radeon RX Vega 56'])
 
 function matchModel(selected:string, references:string[]):Status {
   return selected && references.includes(selected) ? 'pass' : 'unknown'

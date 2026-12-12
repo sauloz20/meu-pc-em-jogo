@@ -44,7 +44,7 @@ export function cleanBuild(value:Partial<Build>) {
 export function getRoute() {
   const url = new URL(location.href)
   const id = url.hash.slice(1)
-  const game = games.find(item=>item.id===id)
+  const game = games.find(item=>item.id===(id==='build' ? url.searchParams.get('game') : id))
   const screen: Screen = id==='compare' ? 'compare' : id==='build' ? 'build' : game || id==='test' || id==='simulator' || id==='result' ? 'test' : 'home'
   const resolution = Number(url.searchParams.get('res'))
   const fps = Number(url.searchParams.get('fps'))
@@ -75,6 +75,7 @@ export function createShareLink(screen:'test'|'build', gameId:string, target:Tar
   url.hash = screen==='build' ? 'build' : gameId
   const params = new URLSearchParams({res:String(target.resolution),quality:String(target.quality),fps:String(target.fps),cpu:pc.cpu,gpu:pc.gpu,ram:String(pc.ram),drive:pc.drive})
   if(screen==='build'&&'boardId' in pc) {
+    params.set('game',gameId)
     const details={board:pc.boardId,kit:pc.kitId,format:pc.caseFormat,clearance:pc.caseLimit||'',length:pc.gpuLength||'',psu:pc.psuWatts||'',draw:pc.requiredWatts||'',pci:pc.psu8pin,gpuPci:pc.gpu8pin,cooler:pc.accessories.cooler,psuModel:pc.accessories.psu,caseModel:pc.accessories.caseModel,fans:pc.accessories.fans||'',extras:pc.accessories.extras,reused:pc.reused?.join(',')??''}
     for(const [key,value] of Object.entries(details)) if(value!==''&&value!==null) params.set(key,String(value))
   }
