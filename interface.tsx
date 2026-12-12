@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ArrowDown, ArrowLeftRight, ArrowRight, ArrowUpRight, Bookmark, Check, ChevronDown, CircleHelp, Cpu, Gamepad2, Layers3, Link2, ListFilter, Play, Search, Trash2 } from 'lucide-react'
 import { emptyPC, examplePC, games, type Game, type PC, type Target } from './data'
-import { analyze, catalogStatus, completePC, sameTarget, type CatalogStatus, type Part } from './engine'
+import { analyze, catalogStatus, completePC, publishedRequirementParts, sameTarget, type CatalogStatus, type Part } from './engine'
 import { cleanBuild, createShareLink, defaultGame, defaultTarget, getRoute, read, restorePC, save, steamRanking, type Screen } from './session'
 import { CatalogControls, Favorite, GameCover, PartsFields, Select, TargetOptions, memoryLabel, missingParts, partLabels, statusLabels, storageLabel, targetLabel, type CatalogFilter, type Translate } from './ui'
 import { PartPicker } from './part-picker'
@@ -61,6 +61,8 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,openCompare,resultRun
   const result = analyze(game,pc,target)
   const fit = catalogStatus(game,pc,target)
   const complete = completePC(pc)
+  const hasPublishedSpecs = [game.minimum,game.recommended,result.profile?.requirements].some(sheet=>
+    sheet&&Object.values(publishedRequirementParts(game,sheet)).some(Boolean))
   const requested = targetLabel(t,target)
   const titles: Record<CatalogStatus,string> = {
     incomplete:t('Informe as peças do seu PC para começar','Add your PC parts to get started'),
@@ -92,7 +94,8 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,openCompare,resultRun
   const outsideProfile = !hasPublishedTarget
   const actionable = result.verdict==='minimumGap' || result.verdict==='targetGap'
   const tone = actionable?'minimumGap':['aligned','recommended','minimum'].includes(fit)?'aligned':fit
-  const title = result.verdict==='targetGap'?t('Uma peça fica abaixo do requisito da meta','A component falls below the target requirements'):
+  const title = fit==='unknown'&&!hasPublishedSpecs?t('Compatibilidade ainda sem confirmação','Compatibility still unconfirmed'):
+    result.verdict==='targetGap'?t('Uma peça fica abaixo do requisito da meta','A component falls below the target requirements'):
     alternative?t('Seu PC atende a um perfil mais leve','Your PC meets a lighter profile'):titles[fit]
 
   return <section className="analysis-panel panel" id="pc-result" aria-labelledby="result-step" tabIndex={-1}>
@@ -103,7 +106,7 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,openCompare,resultRun
         <p>{complete?t('Clique em Ver resultado para analisar este jogo com as suas peças.','Select See result to check this game with your parts.'):targetMessage}</p>
       </div></div> : <div className={'verdict '+tone} data-verdict>
         <div><h4>{title}</h4><p>{targetMessage}</p>
-          {outsideProfile&&<p>{t('Não há perfil oficial cadastrado para essa combinação de resolução, qualidade e FPS.','There is no official profile in the catalog for this combination of resolution, quality and FPS.')}</p>}
+          {outsideProfile&&hasPublishedSpecs&&<p>{t('Não há perfil oficial cadastrado para essa combinação de resolução, qualidade e FPS.','There is no official profile in the catalog for this combination of resolution, quality and FPS.')}</p>}
         </div>
       </div>}</div>
       {resultRun!==null&&<div className="first-next">

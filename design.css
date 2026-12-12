@@ -18,6 +18,12 @@
 .requirement-parts li+li{margin-top:5px}
 .requirement-metric-source{color:var(--blue);text-decoration:underline;text-underline-offset:2px}
 .requirement-comparison .external{min-height:36px}
+.requirement-comparison :is(p,dd,dt small,li small,.external,.switch button){font:400 .9375rem/1.5 var(--heading,system-ui)}
+.requirement-comparison :is(.requirements-head,.switch){flex-wrap:wrap}
+.requirement-comparison :is(.requirements-head h3,.requirement-parts dt,.requirement-parts dd){min-width:0;overflow-wrap:anywhere}
+.requirement-comparison .requirement-empty{padding-block:10px 4px}
+.requirement-empty strong{font:700 1rem/1.4 var(--heading,system-ui)}
+.requirement-empty p{margin-top:4px;color:var(--muted)}
 @media(max-width:525px){.requirement-parts>div{grid-template-columns:1fr}}
 .diagnosis-profiles{margin-top:10px;padding-top:8px;border-top:1px solid var(--border)}
 .diagnosis-profiles button[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}

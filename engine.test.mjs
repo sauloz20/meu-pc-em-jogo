@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict'
-import { analyze, catalogStatus } from './engine.ts'
+import { analyze, catalogStatus, publishedRequirementParts } from './engine.ts'
 import { emptyPC, examplePC, games } from './data.ts'
 import { compareRequirementModels } from './requirement-comparison.ts'
 import { rankPublicMeasurements } from './public-benchmarks.ts'
 
 const game = id => games.find(item => item.id === id)
 const forza = game('forza-horizon-6')
+const deadlock = game('deadlock')
+assert.deepEqual(publishedRequirementParts(deadlock,deadlock.minimum),{cpu:false,gpu:false,ram:false,drive:false})
+const cs2 = game('counter-strike-2')
+assert.deepEqual(publishedRequirementParts(cs2,cs2.minimum),{cpu:true,gpu:true,ram:true,drive:true})
 const redDead = game('red-dead-redemption-2')
 const fc = game('ea-sports-fc-26')
 const low1080 = {resolution:1080,quality:0,fps:60}

@@ -126,6 +126,13 @@ export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;p
     <h4 id="bench-report-title"><Activity size={17}/>{t('Testes de FPS','FPS tests')}</h4>
     <div className="target-options-body">
       <PublishedMeasurements t={t} game={game} pc={pc} target={target}/>
+      {game.id==='deadlock'&&<div className="benchmark-item">
+        <strong>{t('Teste em vídeo com RTX 3060 de 12 GB','Video test with an RTX 3060 12 GB')}</strong>
+        <p>{t('1080p · Ryzen 9 7950X3D · 32 GB de RAM · Versão preliminar de setembro de 2024.','1080p · Ryzen 9 7950X3D · 32 GB RAM · September 2024 playtest build.')}</p>
+        <a className="external" href="https://www.youtube.com/watch?v=7UBNd2EoDNs" target="_blank" rel="noreferrer">
+          {t('Ver teste de zWORMz Gaming','Watch the zWORMz Gaming test')} <ArrowUpRight size={14}/>
+        </a>
+      </div>}
       <h5>{t('Testes da comunidade','Community tests')}</h5>
       {load==='loading'&&<p role="status">{t('Carregando testes…','Loading reports…')}</p>}
       {load==='error'&&<p>{t('Os testes não carregaram agora. Você ainda pode enviar um resultado.','Reports could not load. You can still submit a result.')}</p>}

@@ -4,6 +4,17 @@ export type Status = 'pass' | 'fail' | 'unknown'
 export type Part = 'cpu' | 'gpu' | 'ram' | 'drive'
 export type Verdict = 'incomplete' | 'minimumGap' | 'aligned' | 'targetGap' | 'unknown'
 export type CatalogStatus = 'incomplete' | 'aligned' | 'recommended' | 'minimum' | 'below' | 'unknown'
+
+export function publishedRequirementParts(game: Game, requirement: Requirements): Record<Part, boolean> {
+  return {
+    cpu: Boolean(requirement.cpu.length || requirement.cpuText || requirement.cpuBaseline),
+    gpu: Boolean(requirement.gpu.length || requirement.gpuText || requirement.gpuRule),
+    ram: requirement.ram !== null,
+    drive: Boolean(requirement.driveSpec || requirement.ssd || game.ssd || game.ssdSuggested ||
+      (requirement.space ?? game.space) !== null),
+  }
+}
+
 // Models identified as older than the supported architectures in Forza Support's PC spec sheet.
 const unsupportedForza = new Set(['GTX 770 2 GB','Radeon R9 280','Radeon HD 7790 2 GB','Radeon R7 370 2 GB','Radeon R9 290',
   'GTX 950','GTX 960','GTX 960 2 GB','GTX 960 4 GB','GTX 970','GTX 1050 Ti','GTX 1060','GTX 1060 3 GB','GTX 1060 6 GB',
