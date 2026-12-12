@@ -20,6 +20,13 @@ const openGpu = {
   license: 'https://creativecommons.org/licenses/by/4.0/',
 } as const
 
+const leonGpu = {
+  name: 'Leon GPU',
+  url: 'https://www.youtube.com/watch?v=zq2nZSHim4g',
+  date: '2026-12-07',
+  method: ['Comparativo em vídeo com médias publicadas na descrição', 'Video comparison with average FPS published in the description'],
+} as const
+
 type PublicBenchmark = {
   game: string
   source: {name: string; url: string; date?: string; license?: string; method?: readonly [string, string]}
@@ -33,6 +40,7 @@ type PublicBenchmark = {
   resolution: number
   quality: 0 | 1 | 2 | 3
   customPreset?: boolean
+  presetLabel?: readonly [string, string]
   fps: number
   low?: number
   native?: boolean
@@ -63,8 +71,21 @@ const helldivers = {
   game: 'helldivers-2', source: openGpu, cpu: 'Steam Machine', gpu: 'Steam Machine', ram: '32 GB DDR5-5600',
   ramGB: 32, os: 'Linux', resolution: 1080, native: true, frameGeneration: false,
 } as const
+const leon = {
+  source: leonGpu, cpu: 'AMD Ryzen 5 7500F', ram: '32 GB', ramGB: 32,
+  os: '', resolution: 1080, quality: 2, native: true,
+} as const
+const leonRedDead = {
+  ...leon, game: 'red-dead-redemption-2', customPreset: true, presetLabel: ['Alto/Ultra','High/Ultra'],
+} as const
 
 const measurements: PublicBenchmark[] = [
+  {...leon, game:'forza-horizon-6', gpu:'GTX 1660 Super', fps:44},
+  {...leon, game:'forza-horizon-6', gpu:'RTX 3050 6 GB', fps:44},
+  {...leonRedDead, gpu:'GTX 1660 Super', fps:61},
+  {...leonRedDead, gpu:'RTX 3050 6 GB', fps:54},
+  {...leon, game:'counter-strike-2', gpu:'GTX 1660 Super', fps:180},
+  {...leon, game:'counter-strike-2', gpu:'RTX 3050 6 GB', fps:147},
   {...forza, gpu:'RTX 3060 Ti', resolution:1080, fps:104},
   {...forza, gpu:'Radeon RX 7600 XT', resolution:1080, fps:94},
   {...forza, gpu:'Intel Arc B580', resolution:1080, fps:121},

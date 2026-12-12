@@ -64,9 +64,9 @@ function PublishedMeasurements({t,game,pc,target}: {t:Translate;game:Game;pc:PC;
         (item.quality!==target.quality||item.customPreset) && 'preset',
       ].filter(Boolean)
       return <article className="benchmark-item" key={[item.source.name,item.cpu,item.gpu,item.resolution,item.quality].join('/')}>
-        <strong>{number.format(item.fps)} FPS {t('médios medidos','measured average')} · {resolutionText(item.resolution)} · {qualities(t)[item.quality]}{item.customPreset?' ('+t('ajustes manuais','custom settings')+')':''}</strong>
+        <strong>{number.format(item.fps)} FPS {t('médios medidos','measured average')} · {resolutionText(item.resolution)} · {item.presetLabel?.[t('pt','en')==='pt'?0:1]??qualities(t)[item.quality]}{item.customPreset?' ('+t('ajustes manuais','custom settings')+')':''}</strong>
         {differences.length>0&&<p className="subtle">{t('Diferenças em relação à sua seleção','Differs from your selection')} · {differences.join(', ')}</p>}
-        <p>{item.cpu} · {item.gpuModel??item.gpu} · {item.ram} · {item.os}</p>
+        <p>{[item.cpu,item.gpuModel??item.gpu,item.ram,item.os].filter(Boolean).join(' · ')}</p>
         <dl className="benchmark-conditions">
           <div><dt>{t('Disco','Drive')}</dt><dd>{item.drive?.toUpperCase()??t('Não informado','Not reported')}</dd></div>
           <div><dt>Ray tracing</dt><dd>{formatSetting(item.rayTracing)}</dd></div>

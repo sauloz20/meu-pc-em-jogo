@@ -17,7 +17,10 @@ const measuredForza = rankPublicMeasurements(forza.id,{...examplePC,gpu:'RTX 306
 assert.deepEqual(measuredForza.slice(0,2).map(row=>[row.gpu,row.resolution,row.fps]),[
   ['RTX 3060 Ti',1440,79], ['RTX 3060 Ti',1080,104],
 ])
-assert.ok(rankPublicMeasurements(forza.id,examplePC,high1080).every(row=>row.gpu!=='GTX 1660 Super'))
+const sameGpuMeasurement = rankPublicMeasurements(forza.id,examplePC,high1080)[0]
+assert.equal(sameGpuMeasurement.gpu,examplePC.gpu)
+assert.notEqual(sameGpuMeasurement.cpu,examplePC.cpu)
+assert.equal(sameGpuMeasurement.fps,44)
 assert.deepEqual(rankPublicMeasurements(fc.id,examplePC,high1080),[])
 assert.equal(analyze(forza,emptyPC,low1080).verdict,'incomplete')
 assert.equal(analyze(forza,forzaReference,low1080).verdict,'aligned')
