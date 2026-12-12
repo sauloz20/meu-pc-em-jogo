@@ -582,10 +582,7 @@ export default function App() {
         document.getElementById('sugestoes')?.scrollIntoView()
         document.querySelector<HTMLInputElement>('#sugestoes input:not([type=hidden])')?.focus({preventScroll:true})
       }}>{t('Sugerir melhoria','Suggest an improvement')}</a>
-      <a href="https://github.com/sauloz20" target="_blank" rel="noreferrer">
-        <span>{t('Desenvolvido por','Developed by')} <strong>sauloz20</strong></span> <ArrowUpRight size={14} aria-hidden="true"/>
-      </a>
-      <a href="https://github.com/sauloz20/meu-pc-em-jogo" target="_blank" rel="noreferrer">{t('Código no GitHub','Source code on GitHub')} <ArrowUpRight size={14} aria-hidden="true"/></a>
+      <p>{t('Desenvolvido por','Developed by')} <strong>Saulo Gabriel</strong></p>
     </div></footer>
   </div>
 }

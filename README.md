@@ -1,5 +1,12 @@
 # Meu PC em Jogo
 
+O recebimento de sugestões e benchmarks pelo site usa Formspree. Configure
+`PUBLIC_FEEDBACK_ENDPOINT` nas variáveis do GitHub Actions com o endereço
+`https://formspree.io/f/ID_DO_FORMULARIO` e execute a publicação. Fora do
+GitHub Actions, configure `VITE_PUBLIC_FEEDBACK_ENDPOINT` antes do build.
+O endereço público do formulário dispensa credenciais no navegador. Os
+envios chegam à conta configurada no Formspree e incluem o campo `category`.
+
 [Abra o simulador](https://sauloz20.github.io/meu-pc-em-jogo/).
 
 - **Testar PC:** análise por jogo, requisitos mínimos e recomendados, configuração de meta e comparação de upgrades.
@@ -40,9 +47,9 @@ O montador guia a escolha por categoria. Depois das peças principais, é possí
 
 Na aba **Testes de FPS**, consulte médias publicadas com o PC, o preset e a fonte de cada teste. As medições de referência são documentadas em `public-benchmarks.ts` e aparecem mesmo quando o feed da comunidade está indisponível.
 
-Para enviar um benchmark, faça uma análise no site e abra **Testes de FPS** → **Enviar meu benchmark**. O formulário prepara uma issue pública. Revise o conteúdo no GitHub e envie a issue. A lista carrega issues com a etiqueta `benchmark-reviewed` e com configuração, versão do jogo, FPS medido, descrição do teste e link HTTPS da evidência. Na revisão, confirme a cena, a duração, o ray tracing, o upscaling e a geração de quadros usados. Os resultados da comunidade ficam separados da comparação com requisitos oficiais.
+Para enviar um benchmark, faça uma análise no site e abra **Testes de FPS** → **Enviar meu resultado**. O mantenedor recebe o JSON no formulário e pode publicar o resultado após revisão em uma issue com um bloco `json` e a etiqueta `benchmark-reviewed`. Na revisão, confirme a cena, a duração, o ray tracing, o upscaling e a geração de quadros usados. Os resultados da comunidade ficam separados da comparação com requisitos oficiais.
 
-O formulário registra ray tracing, geração de quadros e tecnologia e modo de upscaling em campos próprios. Resultados antigos continuam visíveis com os campos ausentes marcados como não informados. Para priorizar jogos sem medições, acompanhe as [solicitações públicas de benchmark](https://github.com/sauloz20/meu-pc-em-jogo/issues?q=is%3Aissue+%22Benchmark+request%22+in%3Atitle) e agrupe pedidos por jogo e meta.
+O formulário registra ray tracing, geração de quadros e tecnologia e modo de upscaling em campos próprios. Resultados antigos continuam visíveis com os campos ausentes marcados como não informados. Para priorizar jogos sem medições, agrupe os envios com categoria `benchmark-request` por jogo e meta.
 
 ## Catálogo de hardware
 

@@ -6,7 +6,8 @@ import { optionsForGame } from './plans'
 import type { Build } from './platform'
 import { read, save } from './session'
 import { memoryLabel, partLabels, qualities, resolutionText, Select, targetLabel, type Translate } from './ui'
-import { benchmarkQualities, benchmarkRepository, benchmarkRequestURL, evidenceURL, loadReviewedReports, upscalingModes, type Benchmark, type Upscaling } from './benchmarks'
+import { benchmarkQualities, benchmarkRequestDetails, evidenceURL, loadReviewedReports, upscalingModes, type Benchmark, type Upscaling } from './benchmarks'
+import { submissionsAvailable, useSiteSubmission } from './site-submission'
 import { measuredLoading, measuredUpgrade, rankPublicMeasurements, type PublicBenchmark } from './public-benchmarks'
 import { compareBenchmarkPart, matchesBenchmarkSetup, rankBenchmarkRigs } from './benchmark-match'
 
@@ -74,13 +75,24 @@ function benchmarkResolution(t:Translate,item:PublicBenchmark) {
   return item.resolution?resolutionText(item.resolution):t('Resolução não informada','Resolution not reported')
 }
 
+function BenchmarkRequest({t,game,pc,target}:{t:Translate;game:Game;pc:PC;target:Target}) {
+  const {send,message,sending} = useSiteSubmission(t)
+  return <div>
+    <button type="button" className="secondary" disabled={!submissionsAvailable||sending}
+      onClick={()=>void send(benchmarkRequestDetails(game,pc,target))}>
+      {t('Solicitar teste desta configuração','Request a test for this setup')}
+    </button>
+    {message&&<p role="status">{message}</p>}
+  </div>
+}
+
 export function BenchmarkReference({t,game,pc,target,openTests}: {
   t:Translate;game:Game;pc:PC;target:Target;openTests:(submit?:boolean)=>void
 }) {
   const ranked = rankPublicMeasurements(game.id,pc,target)
   const reference = ranked[0]
   const contribute = <div className="panel-actions">
-    <a className="external" href={benchmarkRequestURL(game,pc,target)} target="_blank" rel="noreferrer">{t('Solicitar teste desta configuração','Request a test for this setup')} <ArrowUpRight size={15}/></a>
+    <BenchmarkRequest t={t} game={game} pc={pc} target={target}/>
     <button className="secondary" type="button" onClick={()=>openTests(true)}>{t('Enviar meu resultado','Submit my result')} <ArrowRight size={15}/></button>
   </div>
   const open = <button className="secondary" type="button" onClick={()=>openTests()}>{t('Abrir testes de FPS','Open FPS tests')} <ArrowRight size={15}/></button>
@@ -206,7 +218,7 @@ function PublishedMeasurements({t,game,pc,target}: {t:Translate;game:Game;pc:PC;
 }
 
 export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;pc:PC;target:Target;expanded:boolean}) {
-  const [items,setItems] = useState<Benchmark[]>([])
+  const [items,setItems] = useState<Awaited<ReturnType<typeof loadReviewedReports>>>([])
   const [load,setLoad] = useState<'idle'|'loading'|'ready'|'error'>('idle')
   const [fps,setFPS] = useState(()=>read('mpj-benchmark-'+game.id+'-fps',''))
   const [method,setMethod] = useState(()=>read('mpj-benchmark-'+game.id+'-method',''))
@@ -218,6 +230,7 @@ export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;p
   const [frameGeneration,setFrameGeneration] = useState('')
   const [onlyMatches,setOnlyMatches] = useState(false)
   const [valid,setValid] = useState(false)
+  const submission = useSiteSubmission(t)
 
   useEffect(()=>{
     if(!expanded||load==='ready') return
@@ -238,7 +251,6 @@ export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;p
   const matching=examples.filter(comparable)
   const shown=onlyMatches?matching:examples
   const onOff=(value:boolean|undefined)=>value===undefined?t('Não informado','Not reported'):value?t('Ativado','On'):t('Desativado','Off')
-  const requestURL=benchmarkRequestURL(game,pc,target)
   return <section className="bench-report" aria-labelledby="bench-report-title">
     <h4 id="bench-report-title" tabIndex={-1}><Activity size={17}/>{t('Testes de FPS','FPS tests')}</h4>
     <div className="target-options-body">
@@ -259,8 +271,8 @@ export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;p
         <label><input type="checkbox" checked={onlyMatches} onChange={event=>setOnlyMatches(event.target.checked)}/> {t('Filtrar pelo meu PC e preset','Filter by my PC and preset')}</label>
       </div>}
       {onlyMatches&&examples.length>0&&matching.length===0&&<p>{t('Nenhum teste com estes filtros.','No reports match these filters.')}</p>}
-      <a className="external" href={requestURL} target="_blank" rel="noreferrer">{t('Solicitar teste desta configuração','Request a test for this setup')} <ArrowUpRight size={14}/></a>
-      {shown.map(item=><article className="benchmark-item" key={item.link}>
+      <BenchmarkRequest t={t} game={game} pc={pc} target={target}/>
+      {shown.map(item=><article className="benchmark-item" key={item.id}>
         <strong>{t('Média medida','Measured average')} · {item.fps} FPS · {resolutionText(item.resolution)} · {qualities(t)[benchmarkQualities.indexOf(item.quality)]}</strong>
         <p>{comparable(item)?t('Mesmo hardware, resolução e preset selecionados','Same selected hardware, resolution and preset'):t('Hardware, resolução ou preset diferentes','Different hardware, resolution or preset')}</p>
         <p>{item.cpu} · {item.gpu} · {item.ram} GB · {item.drive.toUpperCase()}</p>
@@ -271,12 +283,11 @@ export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;p
           <div><dt>{t('Geração de quadros','Frame generation')}</dt><dd>{onOff(item.frameGeneration)}</dd></div>
         </dl>
         <p>{item.method}</p>
-        <a className="external" href={item.evidence} target="_blank" rel="noreferrer">{t('Ver evidência','View evidence')} <ArrowUpRight size={14}/></a>{' '}
-        <a className="external" href={item.link} target="_blank" rel="noreferrer">{t('Ver teste publicado','View published report')} <ArrowUpRight size={14}/></a>
+        {!/^https:\/\/(?:www\.)?github\.com\/sauloz20(?:[/?#]|$)/i.test(item.evidence)&&<a className="external" href={item.evidence} target="_blank" rel="noreferrer">{t('Ver evidência','View evidence')} <ArrowUpRight size={14}/></a>}
       </article>)}
       <details className="quick-details benchmark-submit" id="submit-benchmark">
         <summary>{t('Enviar meu resultado','Submit my result')}</summary>
-      <form className="bench-form target-options-body" onSubmit={event=>{
+      <form className="bench-form target-options-body" onSubmit={async event=>{
         event.preventDefault()
         if(!pc.cpu||!pc.gpu||!pc.ram||!pc.drive||!method.trim()||!version.trim()||!evidenceURL(evidence.trim())||
           !rayTracing||!upscaling||!frameGeneration||(upscaling!=='Off'&&!upscalingPreset.trim())||
@@ -284,9 +295,11 @@ export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;p
         const data:Benchmark={game:game.id,cpu:pc.cpu,gpu:pc.gpu,ram:pc.ram,drive:pc.drive,resolution:target.resolution,
           quality:benchmarkQualities[target.quality],fps:Number(fps),method:method.trim(),version:version.trim(),evidence:evidence.trim(),
           rayTracing:rayTracing==='on',upscaling,upscalingPreset:upscaling==='Off'?undefined:upscalingPreset.trim(),frameGeneration:frameGeneration==='on'}
-        const body=['Benchmark submitted for review. Please leave the data below unchanged.','Target: '+targetLabel(t,target),'','```json',JSON.stringify(data,null,2),'```'].join('\n')
-        const url = benchmarkRepository+'/issues/new?'+new URLSearchParams({title:'[Benchmark] '+game.name,body})
-        window.open(url,'_blank','noopener,noreferrer')
+        setValid(false)
+        if(await submission.send({category:'benchmark-result',subject:game.name,target:targetLabel(t,target),message:JSON.stringify(data,null,2)})){
+          setFPS('')
+          save('mpj-benchmark-'+game.id+'-fps','')
+        }
       }}>
         <p>{t('Meta selecionada','Selected target')} · {targetLabel(t,target)}</p>
         <p>{[game.name,pc.cpu,pc.gpu,pc.ram?memoryLabel(pc.ram):'',pc.drive.toUpperCase()].filter(Boolean).join(' · ')}</p>
@@ -311,8 +324,9 @@ export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;p
           <textarea required maxLength={600} value={method} placeholder={t('Informe a cena, a duração e a ferramenta usada para medir.','Include the scene, duration, and tool used to measure FPS.')}
             onChange={event=>{setMethod(event.target.value);save('mpj-benchmark-'+game.id+'-method',event.target.value)}}/></label>
         {valid&&<p className="subtle" role="status">{t('Confira as peças, o disco, os ajustes gráficos e o link HTTPS da evidência.','Check the parts, drive, graphics settings, and HTTPS evidence link.')}</p>}
-        <button className="secondary" type="submit">{t('Revisar envio no GitHub','Review submission on GitHub')} <ArrowUpRight size={15}/></button>
-        <p className="subtle"><CircleHelp size={14}/> {t('Um responsável revisa o teste antes de ele aparecer aqui. O envio usa uma conta do GitHub.','A maintainer reviews the test before it appears here. Submission requires a GitHub account.')}</p>
+        <button className="secondary" type="submit" disabled={!submissionsAvailable||submission.sending}>{t('Enviar meu resultado','Submit my result')}</button>
+        <p className="subtle"><CircleHelp size={14}/> {t('Um responsável revisa o teste antes de publicar.','A maintainer reviews the test before publication.')}</p>
+        <p role="status">{submission.message}</p>
       </form>
       </details>
     </div>

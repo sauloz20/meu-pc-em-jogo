@@ -5,11 +5,9 @@ export const upscalingModes=['Off','DLSS','FSR','XeSS','TSR','Other'] as const
 export type Upscaling=typeof upscalingModes[number]
 export type Benchmark = {
   game:string;cpu:string;gpu:string;ram:number;drive:'ssd'|'hdd';resolution:number;quality:string;fps:number;
-  method:string;version:string;evidence:string;rayTracing?:boolean;upscaling?:Upscaling;upscalingPreset?:string;frameGeneration?:boolean;link?:string
+  method:string;version:string;evidence:string;rayTracing?:boolean;upscaling?:Upscaling;upscalingPreset?:string;frameGeneration?:boolean
 }
-export const benchmarkRepository='https://github.com/sauloz20/meu-pc-em-jogo'
-
-export function benchmarkRequestURL(game: Game, pc: PC, target: Target) {
+export function benchmarkRequestDetails(game: Game, pc: PC, target: Target) {
   const resolution = target.resolution===2160?'4K':target.resolution+'p'
   const body = [
     '## Configuração solicitada / Requested setup',
@@ -20,14 +18,14 @@ export function benchmarkRequestURL(game: Game, pc: PC, target: Target) {
     '- Drive: '+(pc.drive.toUpperCase()||'Não informado / Not reported'),
     '- Target: '+resolution+' / '+benchmarkQualities[target.quality]+' / '+target.fps+' FPS',
   ].join('\n')
-  return benchmarkRepository+'/issues/new?'+new URLSearchParams({title:'[Benchmark request] '+game.name,body})
+  return {category:'benchmark-request',subject:game.name,message:body}
 }
 
 export function evidenceURL(value:string) {
   try {return new URL(value).protocol==='https:'} catch {return false}
 }
 
-export function reviewedReports(payload:unknown):Benchmark[] {
+export function reviewedReports(payload:unknown):(Benchmark & {id:number})[] {
   if(!Array.isArray(payload)) return []
   return payload.flatMap(issue=>{
     if(!issue || issue.pull_request || !Number.isInteger(issue.number) || issue.number<1 || typeof issue.body!=='string') return []
@@ -41,7 +39,7 @@ export function reviewedReports(payload:unknown):Benchmark[] {
         typeof item.method!=='string'||!item.method.trim()||typeof item.version!=='string'||!item.version.trim()||
         typeof item.evidence!=='string'||!evidenceURL(item.evidence)||!Number.isFinite(item.fps)||item.fps<=0||item.fps>1000) return []
       return [{
-        ...item,link:benchmarkRepository+'/issues/'+issue.number,
+        ...item,id:Number(issue.number),
         rayTracing:typeof item.rayTracing==='boolean'?item.rayTracing:undefined,
         frameGeneration:typeof item.frameGeneration==='boolean'?item.frameGeneration:undefined,
         upscaling:upscalingModes.includes(item.upscaling as Upscaling)?item.upscaling:undefined,
@@ -51,10 +49,10 @@ export function reviewedReports(payload:unknown):Benchmark[] {
   })
 }
 
-let cachedReports:Benchmark[]|undefined
+let cachedReports:ReturnType<typeof reviewedReports>|undefined
 export async function loadReviewedReports(signal:AbortSignal) {
   if(cachedReports) return cachedReports
-  const reports:Benchmark[]=[]
+  const reports:ReturnType<typeof reviewedReports>=[]
   for(let page=1;;page++) {
     const response=await fetch('https://api.github.com/repos/sauloz20/meu-pc-em-jogo/issues?state=all&labels=benchmark-reviewed&per_page=100&page='+page,{signal})
     if(!response.ok) throw new Error('Benchmark feed unavailable')
