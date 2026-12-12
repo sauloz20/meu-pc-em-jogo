@@ -82,6 +82,7 @@ function BenchmarkRequest({t,game,pc,target}:{t:Translate;game:Game;pc:PC;target
       onClick={()=>void send(benchmarkRequestDetails(game,pc,target))}>
       {t('Solicitar teste desta configuração','Request a test for this setup')}
     </button>
+    <p className="subtle">{t('O pedido envia ao Formspree o jogo, as peças selecionadas e sua meta de FPS.','The request sends the game, selected parts, and FPS target to Formspree.')}</p>
     {message&&<p role="status">{message}</p>}
   </div>
 }
@@ -325,7 +326,7 @@ export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;p
             onChange={event=>{setMethod(event.target.value);save('mpj-benchmark-'+game.id+'-method',event.target.value)}}/></label>
         {valid&&<p className="subtle" role="status">{t('Confira as peças, o disco, os ajustes gráficos e o link HTTPS da evidência.','Check the parts, drive, graphics settings, and HTTPS evidence link.')}</p>}
         <button className="secondary" type="submit" disabled={!submissionsAvailable||submission.sending}>{t('Enviar meu resultado','Submit my result')}</button>
-        <p className="subtle"><CircleHelp size={14}/> {t('Um responsável revisa o teste antes de publicar.','A maintainer reviews the test before publication.')}</p>
+        <p className="subtle"><CircleHelp size={14}/> {t('O Formspree recebe a configuração, as medições e o link de evidência. Após revisão, esses dados técnicos podem aparecer no catálogo. Evite incluir dados pessoais na descrição ou na evidência.','Formspree receives the setup, measurements, and evidence link. These technical details may appear in the catalog after review. Avoid including personal data in the description or evidence.')}</p>
         <p role="status">{submission.message}</p>
       </form>
       </details>
