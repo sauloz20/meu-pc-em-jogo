@@ -8,6 +8,7 @@ import { PartPicker } from './part-picker'
 import { BuildPlanner } from './advanced-builder'
 import { BuildWizard } from './build-wizard'
 import { Benchmarks, PlayAdvice } from './game-features'
+import { countPublicMeasurements } from './public-benchmarks'
 import { boards, buildReady, emptyBuild, type Build } from './platform'
 import { activeProfileKey, pcProfilesKey, readPCProfiles, samePC, type PCProfile } from './pc-profiles'
 import { UpgradeComparison } from './upgrade-comparison'
@@ -125,7 +126,9 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,openCompare,resultRun
       </div>
       <div className="report-switch" role="group" aria-label={t('Seções do resultado','Result sections')}>
         <button type="button" aria-pressed={resultView==='specs'} onClick={()=>setResultView('specs')}>{t('Requisitos','Requirements')}</button>
-        <button type="button" aria-pressed={resultView==='benchmarks'} onClick={()=>setResultView('benchmarks')}>{t('Benchmarks','Benchmarks')}</button>
+        <button type="button" aria-pressed={resultView==='benchmarks'} onClick={()=>setResultView('benchmarks')}>
+          {t('Testes de FPS','FPS tests')}{countPublicMeasurements(game.id)>0&&' · '+countPublicMeasurements(game.id)}
+        </button>
         <button type="button" aria-pressed={resultView==='upgrades'} onClick={()=>setResultView('upgrades')}>{t('Upgrades','Upgrades')}</button>
       </div>
       <div ref={resultViewAnimation}>

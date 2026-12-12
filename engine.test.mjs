@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { analyze, catalogStatus } from './engine.ts'
 import { emptyPC, examplePC, games } from './data.ts'
 import { compareRequirementModels } from './requirement-comparison.ts'
+import { rankPublicMeasurements } from './public-benchmarks.ts'
 
 const game = id => games.find(item => item.id === id)
 const forza = game('forza-horizon-6')
@@ -12,6 +13,12 @@ const high1080 = {resolution:1080,quality:2,fps:60}
 const high1440 = {resolution:1440,quality:2,fps:60}
 const forzaReference = {cpu:'Intel Core i5-8400',gpu:'GTX 1650',ram:16,drive:'ssd'}
 const fcReference = {cpu:'Intel Core i7-6700',gpu:'GTX 1660',ram:12,drive:''}
+const measuredForza = rankPublicMeasurements(forza.id,{...examplePC,gpu:'RTX 3060 Ti'},high1440)
+assert.deepEqual(measuredForza.slice(0,2).map(row=>[row.gpu,row.resolution,row.fps]),[
+  ['RTX 3060 Ti',1440,79], ['RTX 3060 Ti',1080,104],
+])
+assert.ok(rankPublicMeasurements(forza.id,examplePC,high1080).every(row=>row.gpu!=='GTX 1660 Super'))
+assert.deepEqual(rankPublicMeasurements(fc.id,examplePC,high1080),[])
 assert.equal(analyze(forza,emptyPC,low1080).verdict,'incomplete')
 assert.equal(analyze(forza,forzaReference,low1080).verdict,'aligned')
 assert.equal(analyze(forza,examplePC,low1080).verdict,'unknown')

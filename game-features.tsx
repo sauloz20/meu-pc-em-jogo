@@ -7,6 +7,7 @@ import type { Build } from './platform'
 import { read, save } from './session'
 import { partLabels, qualities, resolutionText, Select, targetLabel, type Translate } from './ui'
 import { benchmarkQualities, benchmarkRepository, evidenceURL, loadReviewedReports, upscalingModes, type Benchmark, type Upscaling } from './benchmarks'
+import { rankPublicMeasurements } from './public-benchmarks'
 
 export function PlayAdvice({t,game,pc,target,apply,compare}: {
   t:Translate;game:Game;pc:PC;target:Target;apply:(target:Target)=>void;compare:(pc:PC)=>void
@@ -41,6 +42,48 @@ export function PlayAdvice({t,game,pc,target,apply,compare}: {
       </div>
     </details>
   </div>
+}
+
+function PublishedMeasurements({t,game,pc,target}: {t:Translate;game:Game;pc:PC;target:Target}) {
+  const [showAll,setShowAll] = useState(false)
+  const rows = rankPublicMeasurements(game.id,pc,target)
+  if(!rows.length) return null
+  const number = new Intl.NumberFormat(t('pt-BR','en'),{maximumFractionDigits:2})
+  const date = new Intl.DateTimeFormat(t('pt-BR','en'),{dateStyle:'medium',timeZone:'UTC'})
+  const formatSetting = (value:boolean|undefined) => value===undefined?t('Não informado','Not reported'):value?t('Ativado','On'):t('Desativado','Off')
+  return <>
+    <h5>{t('FPS em testes publicados','FPS in published tests')}</h5>
+    <p className="subtle">{t('Cada média vale para o PC e as condições do teste. A lista prioriza sua placa de vídeo e resolução.','Each average applies to the test rig and conditions shown. Results prioritize your graphics card and resolution.')}</p>
+    {rows.slice(0,showAll?rows.length:3).map(item=>{
+      const differences = [
+        pc.cpu && item.cpu!==pc.cpu && t('processador','CPU'),
+        pc.gpu && item.gpu!==pc.gpu && t('placa de vídeo','graphics card'),
+        pc.ram && item.ramGB && item.ramGB!==pc.ram && 'RAM',
+        pc.drive && item.drive && item.drive!==pc.drive && t('disco','drive'),
+        item.resolution!==target.resolution && t('resolução','resolution'),
+        (item.quality!==target.quality||item.customPreset) && 'preset',
+      ].filter(Boolean)
+      return <article className="benchmark-item" key={[item.source.name,item.cpu,item.gpu,item.resolution,item.quality].join('/')}>
+        <strong>{number.format(item.fps)} FPS {t('médios medidos','measured average')} · {resolutionText(item.resolution)} · {qualities(t)[item.quality]}{item.customPreset?' ('+t('ajustes manuais','custom settings')+')':''}</strong>
+        {differences.length>0&&<p className="subtle">{t('Diferenças em relação à sua seleção','Differs from your selection')} · {differences.join(', ')}</p>}
+        <p>{item.cpu} · {item.gpuModel??item.gpu} · {item.ram} · {item.os}</p>
+        <dl className="benchmark-conditions">
+          <div><dt>{t('Disco','Drive')}</dt><dd>{item.drive?.toUpperCase()??t('Não informado','Not reported')}</dd></div>
+          <div><dt>Ray tracing</dt><dd>{formatSetting(item.rayTracing)}</dd></div>
+          <div><dt>Upscaling</dt><dd>{item.native?t('Desativado','Off'):t('Não informado','Not reported')}</dd></div>
+          <div><dt>{t('Geração de quadros','Frame generation')}</dt><dd>{formatSetting(item.frameGeneration)}</dd></div>
+          {item.low!==undefined&&<div><dt>1% low</dt><dd>{number.format(item.low)} FPS</dd></div>}
+        </dl>
+        {item.source.method&&<p>{item.source.method[t('pt','en')==='pt'?0:1]}</p>}
+        <a className="external" href={item.source.url} target="_blank" rel="noreferrer">{item.source.name} <ArrowUpRight size={14}/></a>
+        {item.source.date&&<span> · {date.format(new Date(item.source.date))}</span>}
+        {item.source.license&&<span> · <a className="external" href={item.source.license} target="_blank" rel="noreferrer">CC BY 4.0</a></span>}
+      </article>
+    })}
+    {rows.length>3&&<button className="secondary" type="button" aria-expanded={showAll} onClick={()=>setShowAll(!showAll)}>
+      {showAll?t('Mostrar menos testes','Show fewer results'):t('Mostrar todos os testes publicados','Show all published results')+' ('+rows.length+')'}
+    </button>}
+  </>
 }
 
 export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;pc:PC;target:Target;expanded:boolean}) {
@@ -80,12 +123,13 @@ export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;p
       'Add the CPU, GPU and RAM you would like tested (optional).'].join('\n'),
   })
   return <section className="bench-report" aria-labelledby="bench-report-title">
-    <h4 id="bench-report-title"><Activity size={17}/>{t('Benchmarks da comunidade','Community benchmarks')}</h4>
+    <h4 id="bench-report-title"><Activity size={17}/>{t('Testes de FPS','FPS tests')}</h4>
     <div className="target-options-body">
-      <p className="subtle">{t('FPS medido por jogadores nas condições descritas. A comparação oficial usa os requisitos do estúdio.','FPS measured by players under the stated conditions. The official comparison uses publisher requirements.')}</p>
+      <PublishedMeasurements t={t} game={game} pc={pc} target={target}/>
+      <h5>{t('Testes da comunidade','Community tests')}</h5>
       {load==='loading'&&<p role="status">{t('Carregando testes…','Loading reports…')}</p>}
       {load==='error'&&<p>{t('Os testes não carregaram agora. Você ainda pode enviar um resultado.','Reports could not load. You can still submit a result.')}</p>}
-      {load==='ready'&&!examples.length&&<p>{t('Ainda não há testes aprovados para este jogo.','There are no reviewed reports for this game yet.')}</p>}
+      {load==='ready'&&!examples.length&&<p>{t('Ainda não há envios da comunidade revisados para este jogo.','There are no reviewed community submissions for this game yet.')}</p>}
       {examples.length>0&&<div className="benchmark-toolbar">
         <p className="subtle">{examples.length} {t('teste(s) revisado(s)','reviewed report(s)')} · {matching.length} {t('com o mesmo hardware, resolução e preset','with the same hardware, resolution and preset')}</p>
         <label><input type="checkbox" checked={onlyMatches} onChange={event=>setOnlyMatches(event.target.checked)}/> {t('Filtrar pelo meu PC e preset','Filter by my PC and preset')}</label>
