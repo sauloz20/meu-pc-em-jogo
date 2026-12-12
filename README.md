@@ -1,9 +1,10 @@
 # Meu PC em Jogo
 
-O recebimento de sugestões e benchmarks pelo site usa Formspree. Configure
-`PUBLIC_FEEDBACK_ENDPOINT` nas variáveis do GitHub Actions com o endereço
-`https://formspree.io/f/ID_DO_FORMULARIO` e execute a publicação. Fora do
-GitHub Actions, configure `VITE_PUBLIC_FEEDBACK_ENDPOINT` antes do build.
+O recebimento de sugestões e benchmarks pelo site usa Formspree. A publicação
+usa o formulário configurado no fluxo do GitHub Pages. Para trocar o formulário,
+defina `PUBLIC_FEEDBACK_ENDPOINT` nas variáveis do GitHub Actions e publique
+novamente. Fora do GitHub Actions, configure `VITE_PUBLIC_FEEDBACK_ENDPOINT`
+antes do build.
 O endereço público do formulário dispensa credenciais no navegador. Os
 envios chegam à conta configurada no Formspree e incluem o campo `category`.
 
