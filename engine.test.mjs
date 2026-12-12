@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { analyze, catalogStatus, publishedRequirementParts } from './engine.ts'
 import { emptyPC, examplePC, games } from './data.ts'
 import { compareRequirementModels } from './requirement-comparison.ts'
-import { rankPublicMeasurements } from './public-benchmarks.ts'
+import { measuredLoading, measuredUpgrade, rankPublicMeasurements } from './public-benchmarks.ts'
+import { benchmarkRequestURL } from './benchmarks.ts'
 import { compareBenchmarkPart, matchesBenchmarkSetup, rankBenchmarkRigs } from './benchmark-match.ts'
 
 const game = id => games.find(item => item.id === id)
@@ -46,6 +47,14 @@ for (const title of games) {
   }
 }
 assert.deepEqual(gamesWithoutMeasurements,['bongo-cat','drunken-goddess-reflux'])
+const requested = new URL(benchmarkRequestURL(deadlock,examplePC,high1080))
+assert.match(requested.searchParams.get('body'),/Ryzen 5 5500[\s\S]*GTX 1660 Super[\s\S]*16 GB[\s\S]*SSD[\s\S]*1080p \/ High \/ 60 FPS/)
+const controlled = measuredUpgrade(forza.id,{...examplePC,gpu:'RTX 3060 Ti'},high1080)
+assert.equal(controlled.part,'gpu')
+assert.equal(controlled.before.gpu,'RTX 3060 Ti')
+assert.equal(controlled.after.gpu,'Intel Arc B580')
+assert.equal(measuredUpgrade(deadlock.id,examplePC,high1080),undefined)
+assert.equal(measuredLoading('cyberpunk-2077').hdd-measuredLoading('cyberpunk-2077').ssd,57)
 assert.equal(analyze(forza,emptyPC,low1080).verdict,'incomplete')
 assert.equal(analyze(forza,forzaReference,low1080).verdict,'aligned')
 assert.equal(analyze(forza,examplePC,low1080).verdict,'unknown')

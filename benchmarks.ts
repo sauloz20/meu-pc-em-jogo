@@ -1,4 +1,4 @@
-import { CPUs, games, GPUs } from './data.ts'
+import { CPUs, games, GPUs, type Game, type PC, type Target } from './data.ts'
 
 export const benchmarkQualities=['Low','Medium','High','Ultra']
 export const upscalingModes=['Off','DLSS','FSR','XeSS','TSR','Other'] as const
@@ -8,6 +8,20 @@ export type Benchmark = {
   method:string;version:string;evidence:string;rayTracing?:boolean;upscaling?:Upscaling;upscalingPreset?:string;frameGeneration?:boolean;link?:string
 }
 export const benchmarkRepository='https://github.com/sauloz20/meu-pc-em-jogo'
+
+export function benchmarkRequestURL(game: Game, pc: PC, target: Target) {
+  const resolution = target.resolution===2160?'4K':target.resolution+'p'
+  const body = [
+    '## Configuração solicitada / Requested setup',
+    '- Game: '+game.name+' ('+game.id+')',
+    '- CPU: '+(pc.cpu||'Não informado / Not reported'),
+    '- GPU: '+(pc.gpu||'Não informada / Not reported'),
+    '- RAM: '+(pc.ram?pc.ram+' GB':'Não informada / Not reported'),
+    '- Drive: '+(pc.drive.toUpperCase()||'Não informado / Not reported'),
+    '- Target: '+resolution+' / '+benchmarkQualities[target.quality]+' / '+target.fps+' FPS',
+  ].join('\n')
+  return benchmarkRepository+'/issues/new?'+new URLSearchParams({title:'[Benchmark request] '+game.name,body})
+}
 
 export function evidenceURL(value:string) {
   try {return new URL(value).protocol==='https:'} catch {return false}

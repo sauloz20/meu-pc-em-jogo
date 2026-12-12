@@ -15,6 +15,7 @@ import { UpgradeComparison } from './upgrade-comparison'
 import { CompareBuilds, ShoppingSheet, type SavedBuild } from './build-extras'
 import { optionsForGame } from './plans'
 import { useEntrance } from './entrance'
+import { SiteFeedback } from './site-feedback'
 import 'bootstrap/dist/css/bootstrap-grid.min.css'
 import './style.css'
 import './visual-system.css'
@@ -136,9 +137,15 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,openCompare,resultRun
       </div>
       <div ref={resultViewAnimation}>
       <div hidden={resultView!=='specs'} data-result-view>
-      {resultRun!==null&&complete&&<BenchmarkReference t={t} game={game} pc={pc} target={target} openTests={()=>{
+      {resultRun!==null&&complete&&<BenchmarkReference t={t} game={game} pc={pc} target={target} openTests={submit=>{
         setResultView('benchmarks')
-        requestAnimationFrame(()=>document.getElementById('bench-report-title')?.focus())
+        requestAnimationFrame(()=>{
+          const form = document.querySelector<HTMLDetailsElement>('#submit-benchmark')
+          if(submit&&form){
+            form.open = true
+            form.querySelector('summary')?.focus()
+          }else document.getElementById('bench-report-title')?.focus()
+        })
       }}/>}
       <Suspense fallback={<p className="subtle" role="status">{t('Carregando requisitos…','Loading requirements…')}</p>}>
         <RequirementsPanel key={game.id} t={t} game={game} pc={pc} target={target}/>
@@ -565,10 +572,16 @@ export default function App() {
         </div>
       </>}
       <details className="wrap method panel" id="method"><summary><CircleHelp size={18}/>{t('Como a análise funciona','How the analysis works')}<ArrowDown size={15}/></summary><p>{t('Comparamos os modelos de CPU e GPU, a quantidade de RAM e o tipo de disco com as fichas oficiais de Windows. Se a ficha não documentar a meta exata de resolução, qualidade e FPS, ela aparece como sem confirmação. Benchmarks da comunidade são medições publicadas com as condições do teste.','We compare CPU and GPU models, the amount of RAM and drive type against official Windows specs. If the specs do not document the exact resolution, preset and frame rate target, it remains unconfirmed. Community benchmarks are published measurements with their test conditions.')}</p><p>{t('O montador filtra placa-mãe e RAM por plataforma e confere gabinete e fonte com os dados informados. Antes de comprar, confira a versão da BIOS e a ficha do modelo exato.','The builder filters motherboards and RAM by platform and checks the case and PSU from the details you enter. Check the BIOS version and exact model specifications before buying.')}</p></details>
+      <SiteFeedback t={t}/>
     </main>
     <footer className="site-footer"><div className="wrap footer">
       <div className="footer-brand"><strong>Meu PC em Jogo</strong></div>
       <p>{t('Configurações e favoritos salvos neste navegador.','Setups and favorites are saved in this browser.')}</p>
+      <a href="#sugestoes" onClick={event=>{
+        event.preventDefault()
+        document.getElementById('sugestoes')?.scrollIntoView()
+        document.querySelector<HTMLInputElement>('#sugestoes input:not([type=hidden])')?.focus({preventScroll:true})
+      }}>{t('Sugerir melhoria','Suggest an improvement')}</a>
       <a href="https://github.com/sauloz20" target="_blank" rel="noreferrer">
         <span>{t('Desenvolvido por','Developed by')} <strong>sauloz20</strong></span> <ArrowUpRight size={14} aria-hidden="true"/>
       </a>

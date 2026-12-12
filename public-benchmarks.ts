@@ -49,11 +49,13 @@ export type PublicBenchmark = BenchmarkRig & {
   native?: boolean
   rayTracing?: boolean
   frameGeneration?: boolean
+  comparisonSeries?: string
 }
 
 const forza = {
   game: 'forza-horizon-6', source: techSpot, cpu: 'AMD Ryzen 7 9800X3D', ram: 'DDR5-6000 CL30',
   drive: 'ssd', os: 'Windows 11 25H2', quality: 2, native: true, rayTracing: false, frameGeneration: false,
+  comparisonSeries: 'techspot-forza-native-high',
 } as const
 const redDead = {
   game: 'red-dead-redemption-2', source: wccftech, cpu: 'Intel Core i9-9900K', ram: '16 GB DDR4-3200',
@@ -76,7 +78,7 @@ const helldivers = {
 } as const
 const leon = {
   source: leonGpu, cpu: 'AMD Ryzen 5 7500F', ram: '32 GB', ramGB: 32,
-  os: '', resolution: 1080, quality: 2, native: true,
+  os: '', resolution: 1080, quality: 2, native: true, comparisonSeries: 'leongpu-desktop-review',
 } as const
 const leonRedDead = {
   ...leon, game: 'red-dead-redemption-2', customPreset: true, presetLabel: ['Alto/Ultra','High/Ultra'],
@@ -125,4 +127,33 @@ export function rankPublicMeasurements(game: string, pc: PC, target: Target) {
 
 export function countPublicMeasurements(game: string) {
   return measurements.filter(item => item.game === game).length
+}
+
+// A series marks results from a documented shared test bench. Standalone runs
+// cannot establish the effect of swapping a component.
+export function measuredUpgrade(game: string, pc: PC, target: Target) {
+  const rows = rankPublicMeasurements(game, pc, target).filter(row=>
+    row.comparisonSeries && row.resolution && row.quality!==undefined && !row.approximate && !row.statistic)
+  const parts = ['gpu','cpu','ramGB','drive'] as const
+  const pairs = rows.flatMap(before => rows.flatMap(after => {
+    if (before.comparisonSeries!==after.comparisonSeries || before.resolution!==after.resolution ||
+        before.quality!==after.quality || after.fps<=before.fps) return []
+    const changes = parts.filter(part=>before[part]!==after[part])
+    if (changes.length!==1) return []
+    const part = changes[0]
+    if (!before[part] || !after[part]) return []
+    return [{before,after,part}]
+  }))
+  const selected = {...pc,ramGB:pc.ram}
+  return pairs.find(({before,part})=>before[part]===selected[part]) ?? pairs[0]
+}
+
+const storageSource = 'https://www.pcworld.com/article/2612388/the-truth-about-pc-gaming-on-ssd-vs-hdd-tested.html'
+const loadingTimes: Record<string,{ssd:number;hdd:number;scene:readonly [string,string]}> = {
+  'cyberpunk-2077':{ssd:6,hdd:63,scene:['carregar um jogo salvo no bar','loading a bar save']},
+  'marvel-rivals':{ssd:8,hdd:67,scene:['abrir a área de treino até a seleção de personagem','loading the practice area to character selection']},
+}
+export function measuredLoading(game: string) {
+  const row = loadingTimes[game]
+  return row?{...row,source:storageSource}:undefined
 }
