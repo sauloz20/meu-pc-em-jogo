@@ -24,6 +24,16 @@
 .requirement-comparison .requirement-empty{padding-block:10px 4px}
 .requirement-empty strong{font:700 1rem/1.4 var(--heading,system-ui)}
 .requirement-empty p{margin-top:4px;color:var(--muted)}
+.benchmark-reference{min-width:0;margin:12px 0 20px;padding:14px 0;border-bottom:1px solid var(--border);font:400 .975rem/1.45 var(--heading,system-ui)}
+.benchmark-reference h3{margin-bottom:5px}
+.benchmark-reference p{margin-bottom:7px}
+.benchmark-reference-score strong{color:var(--lime);font-size:1.45em}
+.benchmark-reference-parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-block:10px}
+.benchmark-reference-parts>div{min-width:0;border-top:1px solid var(--border);padding-block:5px;overflow-wrap:anywhere}
+.benchmark-reference-parts dt,.benchmark-reference-parts dd span{color:var(--muted)}
+.benchmark-reference-parts dd{margin:0}
+.benchmark-reference-parts dd span{display:block}
+@media(max-width:525px){.benchmark-reference-parts{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:525px){.requirement-parts>div{grid-template-columns:1fr}}
 .diagnosis-profiles{margin-top:10px;padding-top:8px;border-top:1px solid var(--border)}
 .diagnosis-profiles button[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}

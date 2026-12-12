@@ -7,7 +7,7 @@ import { CatalogControls, Favorite, GameCover, PartsFields, Select, TargetOption
 import { PartPicker } from './part-picker'
 import { BuildPlanner } from './advanced-builder'
 import { BuildWizard } from './build-wizard'
-import { Benchmarks, PlayAdvice } from './game-features'
+import { BenchmarkReference, Benchmarks, PlayAdvice } from './game-features'
 import { countPublicMeasurements } from './public-benchmarks'
 import { boards, buildReady, emptyBuild, type Build } from './platform'
 import { activeProfileKey, pcProfilesKey, readPCProfiles, samePC, type PCProfile } from './pc-profiles'
@@ -136,6 +136,10 @@ function ResultPanel({t,game,pc,target,setTarget,tryTarget,openCompare,resultRun
       </div>
       <div ref={resultViewAnimation}>
       <div hidden={resultView!=='specs'} data-result-view>
+      {resultRun!==null&&complete&&<BenchmarkReference t={t} game={game} pc={pc} target={target} openTests={()=>{
+        setResultView('benchmarks')
+        requestAnimationFrame(()=>document.getElementById('bench-report-title')?.focus())
+      }}/>}
       <Suspense fallback={<p className="subtle" role="status">{t('Carregando requisitos…','Loading requirements…')}</p>}>
         <RequirementsPanel key={game.id} t={t} game={game} pc={pc} target={target}/>
       </Suspense>

@@ -5,9 +5,10 @@ import { analyze, lighterProfiles } from './engine'
 import { optionsForGame } from './plans'
 import type { Build } from './platform'
 import { read, save } from './session'
-import { partLabels, qualities, resolutionText, Select, targetLabel, type Translate } from './ui'
+import { memoryLabel, partLabels, qualities, resolutionText, Select, targetLabel, type Translate } from './ui'
 import { benchmarkQualities, benchmarkRepository, evidenceURL, loadReviewedReports, upscalingModes, type Benchmark, type Upscaling } from './benchmarks'
-import { rankPublicMeasurements } from './public-benchmarks'
+import { rankPublicMeasurements, type PublicBenchmark } from './public-benchmarks'
+import { compareBenchmarkPart, matchesBenchmarkSetup, rankBenchmarkRigs } from './benchmark-match'
 
 export function PlayAdvice({t,game,pc,target,apply,compare}: {
   t:Translate;game:Game;pc:PC;target:Target;apply:(target:Target)=>void;compare:(pc:PC)=>void
@@ -44,6 +45,78 @@ export function PlayAdvice({t,game,pc,target,apply,compare}: {
   </div>
 }
 
+function benchmarkPreset(t:Translate,item:PublicBenchmark) {
+  const preset = item.presetLabel?.[t('pt','en')==='pt'?0:1] ??
+    (item.quality===undefined?t('Preset não informado','Preset not reported'):qualities(t)[item.quality])
+  return item.customPreset?preset+' ('+t('ajustes manuais','custom settings')+')':preset
+}
+
+function benchmarkResolution(t:Translate,item:PublicBenchmark) {
+  return item.resolution?resolutionText(item.resolution):t('Resolução não informada','Resolution not reported')
+}
+
+export function BenchmarkReference({t,game,pc,target,openTests}: {
+  t:Translate;game:Game;pc:PC;target:Target;openTests:()=>void
+}) {
+  const reference = rankPublicMeasurements(game.id,pc,target)[0]
+  const open = <button className="secondary" type="button" onClick={openTests}>{t('Abrir testes de FPS','Open FPS tests')} <ArrowRight size={15}/></button>
+  if(!reference) return <section className="benchmark-reference" aria-labelledby="benchmark-reference-title">
+    <h3 id="benchmark-reference-title">{t('FPS ainda sem medição no catálogo','No FPS measurement in the catalog yet')}</h3>
+    {game.id==='bongo-cat'&&<p>{t('O Bongo Cat tem limites configuráveis de 15, 30 ou 60 FPS. Esses valores são opções do aplicativo.','Bongo Cat has configurable 15, 30, and 60 FPS caps. These are app settings.')}{' '}
+      <a className="external" href="https://teemo.dev/game-design/bongo-cat/wiki/features/performance-settings/" target="_blank" rel="noreferrer">{t('Ver opções de renderização','See rendering settings')} <ArrowUpRight size={14}/></a>
+    </p>}
+    <p>{t('Confira os requisitos oficiais abaixo. A aba Testes de FPS reúne evidências e envios da comunidade.','See the official requirements below. The FPS tests tab collects evidence and community submissions.')}</p>
+    {open}
+  </section>
+
+  const exact = matchesBenchmarkSetup(reference,pc,target)
+  const number = new Intl.NumberFormat(t('pt-BR','en'),{maximumFractionDigits:2})
+  const comparisonText = (kind:'cpu'|'gpu') => {
+    const comparison = compareBenchmarkPart(kind,reference[kind],pc[kind])
+    if(!reference[kind]) return t('Modelo do teste não informado.','Test model not reported.')
+    if(comparison?.sameModel) return t('Mesmo modelo selecionado.','Same model as your selection.')
+    if(comparison?.difference===undefined||comparison.metric==='cores') return t('Modelos diferentes, sem índice de desempenho comparável.','Different models with no comparable performance index.')
+    const metric = comparison.metric==='cinebench-r23'?'Cinebench R23 multi-core':
+      kind==='cpu'?t('índice de CPU','CPU index'):t('índice de rasterização da GPU','GPU rasterization index')
+    const percent = number.format(Math.abs(comparison.difference))+'%'
+    const difference = comparison.difference===0?t('Mesmo resultado que a sua peça','Same result as your component'):
+      comparison.difference>0?t(percent+' acima da sua peça',percent+' above your component'):
+        t(percent+' abaixo da sua peça',percent+' below your component')
+    return difference+' · '+metric
+  }
+  const ramDelta = reference.ramGB ? reference.ramGB-pc.ram : undefined
+  const ramText = ramDelta===undefined?t('Quantidade de RAM do teste não informada.','Test RAM capacity not reported.'):
+    ramDelta===0?t('Mesma capacidade.','Same capacity.'):
+      Math.abs(ramDelta)+' GB '+(ramDelta>0?t('a mais de capacidade.','more capacity.'):t('a menos de capacidade.','less capacity.'))
+  const driveText = !pc.drive?t('Tipo do seu disco não informado.','Your drive type was not provided.'):
+    !reference.drive?t('Tipo de disco do teste não informado.','Test drive type not reported.'):
+      reference.drive===pc.drive?t('Mesmo tipo de disco.','Same drive type.'):
+        t('Tipo de disco diferente.','Different drive type.')
+  const part = partLabels(t)
+  const rows = [
+    [part.cpu,pc.cpu,reference.cpu,comparisonText('cpu')],
+    [part.gpu,pc.gpu,reference.gpuModel??reference.gpu,comparisonText('gpu')],
+    [part.ram,memoryLabel(pc.ram),reference.ram,ramText],
+    [part.drive,pc.drive.toUpperCase(),reference.drive?.toUpperCase(),driveText],
+  ]
+  return <section className="benchmark-reference" aria-labelledby="benchmark-reference-title">
+    <h3 id="benchmark-reference-title">{exact?t('Teste com as peças e o preset selecionados','Test with the selected parts and preset'):t('Teste de FPS mais próximo no catálogo','Closest FPS test in the catalog')}</h3>
+    {!exact&&<p>{t('Ainda falta um teste que corresponda a todas as suas peças e à meta de gráficos.','A test matching all your parts and graphics settings is still missing.')}</p>}
+    <p className="benchmark-reference-score"><strong>{reference.approximate?'≈ ':''}{number.format(reference.fps)} FPS</strong> {reference.statistic==='median'?t('de mediana nos testes','median across tests'):t('médios no PC do teste','average on the test PC')} · {benchmarkResolution(t,reference)} · {benchmarkPreset(t,reference)}</p>
+    <dl className="benchmark-reference-parts">
+      {rows.map(([name,selected,tested,comparison])=><div key={name}><dt>{name}</dt><dd>
+        <span>{t('Seu PC','Your PC')} · {selected||'—'}</span>
+        <strong>{t('Teste','Test')} · {tested||'—'}</strong><span>{comparison}</span>
+      </dd></div>)}
+    </dl>
+    <p>{t('Os percentuais comparam índices de hardware. O FPS foi medido com o conjunto de peças e os ajustes da fonte.','Percentages compare hardware indices. FPS was measured with the full rig and settings reported by the source.')}</p>
+    <div className="panel-actions">
+      {open}
+      <a className="external" href={reference.source.url} target="_blank" rel="noreferrer">{reference.source.name} <ArrowUpRight size={15}/></a>
+    </div>
+  </section>
+}
+
 function PublishedMeasurements({t,game,pc,target}: {t:Translate;game:Game;pc:PC;target:Target}) {
   const [showAll,setShowAll] = useState(false)
   const rows = rankPublicMeasurements(game.id,pc,target)
@@ -60,11 +133,11 @@ function PublishedMeasurements({t,game,pc,target}: {t:Translate;game:Game;pc:PC;
         pc.gpu && item.gpu!==pc.gpu && t('placa de vídeo','graphics card'),
         pc.ram && item.ramGB && item.ramGB!==pc.ram && 'RAM',
         pc.drive && item.drive && item.drive!==pc.drive && t('disco','drive'),
-        item.resolution!==target.resolution && t('resolução','resolution'),
-        (item.quality!==target.quality||item.customPreset) && 'preset',
+        item.resolution!==undefined&&item.resolution!==target.resolution && t('resolução','resolution'),
+        ((item.quality!==undefined&&item.quality!==target.quality)||item.customPreset) && 'preset',
       ].filter(Boolean)
       return <article className="benchmark-item" key={[item.source.name,item.cpu,item.gpu,item.resolution,item.quality].join('/')}>
-        <strong>{number.format(item.fps)} FPS {t('médios medidos','measured average')} · {resolutionText(item.resolution)} · {item.presetLabel?.[t('pt','en')==='pt'?0:1]??qualities(t)[item.quality]}{item.customPreset?' ('+t('ajustes manuais','custom settings')+')':''}</strong>
+        <strong>{item.approximate?'≈ ':''}{number.format(item.fps)} FPS {item.statistic==='median'?t('de mediana','median'):t('médios medidos','measured average')} · {benchmarkResolution(t,item)} · {benchmarkPreset(t,item)}</strong>
         {differences.length>0&&<p className="subtle">{t('Diferenças em relação à sua seleção','Differs from your selection')} · {differences.join(', ')}</p>}
         <p>{[item.cpu,item.gpuModel??item.gpu,item.ram,item.os].filter(Boolean).join(' · ')}</p>
         <dl className="benchmark-conditions">
@@ -113,7 +186,9 @@ export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;p
 
   const comparable = (item:Benchmark) => item.cpu===pc.cpu && item.gpu===pc.gpu && item.ram===pc.ram && item.drive===pc.drive &&
     item.resolution===target.resolution && item.quality===benchmarkQualities[target.quality]
-  const examples = items.filter(item=>item.game===game.id).sort((a,b)=>Number(comparable(b))-Number(comparable(a)))
+  const examples = rankBenchmarkRigs(items.filter(item=>item.game===game.id).map(item=>({
+    report:item, ...item, ramGB:item.ram, quality:benchmarkQualities.indexOf(item.quality),
+  })),pc,target).map(item=>item.report)
   const matching=examples.filter(comparable)
   const shown=onlyMatches?matching:examples
   const onOff=(value:boolean|undefined)=>value===undefined?t('Não informado','Not reported'):value?t('Ativado','On'):t('Desativado','Off')
@@ -123,7 +198,7 @@ export function Benchmarks({t,game,pc,target,expanded}: {t:Translate;game:Game;p
       'Add the CPU, GPU and RAM you would like tested (optional).'].join('\n'),
   })
   return <section className="bench-report" aria-labelledby="bench-report-title">
-    <h4 id="bench-report-title"><Activity size={17}/>{t('Testes de FPS','FPS tests')}</h4>
+    <h4 id="bench-report-title" tabIndex={-1}><Activity size={17}/>{t('Testes de FPS','FPS tests')}</h4>
     <div className="target-options-body">
       <PublishedMeasurements t={t} game={game} pc={pc} target={target}/>
       {game.id==='deadlock'&&<div className="benchmark-item">

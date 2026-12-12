@@ -3,6 +3,7 @@ import { analyze, catalogStatus, publishedRequirementParts } from './engine.ts'
 import { emptyPC, examplePC, games } from './data.ts'
 import { compareRequirementModels } from './requirement-comparison.ts'
 import { rankPublicMeasurements } from './public-benchmarks.ts'
+import { compareBenchmarkPart, matchesBenchmarkSetup, rankBenchmarkRigs } from './benchmark-match.ts'
 
 const game = id => games.find(item => item.id === id)
 const forza = game('forza-horizon-6')
@@ -25,7 +26,26 @@ const sameGpuMeasurement = rankPublicMeasurements(forza.id,examplePC,high1080)[0
 assert.equal(sameGpuMeasurement.gpu,examplePC.gpu)
 assert.notEqual(sameGpuMeasurement.cpu,examplePC.cpu)
 assert.equal(sameGpuMeasurement.fps,44)
-assert.deepEqual(rankPublicMeasurements(fc.id,examplePC,high1080),[])
+assert.equal(rankPublicMeasurements(fc.id,examplePC,high1080)[0].fps,124)
+const deadlockMatch = rankPublicMeasurements(deadlock.id,examplePC,high1080)[0]
+assert.equal(deadlockMatch.cpu,'AMD Ryzen 5 5600X')
+assert.equal(deadlockMatch.fps,146)
+assert.ok(compareBenchmarkPart('cpu',deadlockMatch.cpu,examplePC.cpu).difference>0)
+assert.equal(matchesBenchmarkSetup(deadlockMatch,examplePC,high1080),false)
+const exactRig = {...examplePC,ramGB:16,resolution:1080,quality:2}
+assert.equal(rankBenchmarkRigs([deadlockMatch,exactRig],examplePC,high1080)[0],exactRig)
+assert.equal(matchesBenchmarkSetup({...exactRig,drive:'hdd'},examplePC,high1080),false)
+const gamesWithoutMeasurements = []
+for (const title of games) {
+  const matches = rankPublicMeasurements(title.id,examplePC,high1080)
+  if (!matches.length) gamesWithoutMeasurements.push(title.id)
+  for (const measurement of matches) {
+    assert.equal(measurement.game,title.id)
+    assert.ok(Number.isFinite(measurement.fps)&&measurement.fps>0)
+    assert.equal(new URL(measurement.source.url).protocol,'https:')
+  }
+}
+assert.deepEqual(gamesWithoutMeasurements,['bongo-cat','drunken-goddess-reflux'])
 assert.equal(analyze(forza,emptyPC,low1080).verdict,'incomplete')
 assert.equal(analyze(forza,forzaReference,low1080).verdict,'aligned')
 assert.equal(analyze(forza,examplePC,low1080).verdict,'unknown')

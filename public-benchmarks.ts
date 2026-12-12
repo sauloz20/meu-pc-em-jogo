@@ -1,4 +1,6 @@
 import type { PC, Target } from './data'
+import { rankBenchmarkRigs, type BenchmarkRig } from './benchmark-match.ts'
+import { additionalMeasurements } from './additional-benchmarks.ts'
 
 const techSpot = {
   name: 'TechSpot',
@@ -27,7 +29,7 @@ const leonGpu = {
   method: ['Comparativo em vídeo com médias publicadas na descrição', 'Video comparison with average FPS published in the description'],
 } as const
 
-type PublicBenchmark = {
+export type PublicBenchmark = BenchmarkRig & {
   game: string
   source: {name: string; url: string; date?: string; license?: string; method?: readonly [string, string]}
   cpu: string
@@ -37,11 +39,12 @@ type PublicBenchmark = {
   ramGB?: number
   drive?: 'ssd' | 'hdd'
   os: string
-  resolution: number
-  quality: 0 | 1 | 2 | 3
+  quality?: 0 | 1 | 2 | 3
   customPreset?: boolean
   presetLabel?: readonly [string, string]
   fps: number
+  approximate?: boolean
+  statistic?: 'median'
   low?: number
   native?: boolean
   rayTracing?: boolean
@@ -80,6 +83,7 @@ const leonRedDead = {
 } as const
 
 const measurements: PublicBenchmark[] = [
+  ...additionalMeasurements,
   {...leon, game:'forza-horizon-6', gpu:'GTX 1660 Super', fps:44},
   {...leon, game:'forza-horizon-6', gpu:'RTX 3050 6 GB', fps:44},
   {...leonRedDead, gpu:'GTX 1660 Super', fps:61},
@@ -116,10 +120,7 @@ const measurements: PublicBenchmark[] = [
 ]
 
 export function rankPublicMeasurements(game: string, pc: PC, target: Target) {
-  const score = (item: PublicBenchmark) =>
-    16 * Number(item.gpu === pc.gpu) + 8 * Number(item.resolution === target.resolution) +
-    4 * Number(item.quality === target.quality && !item.customPreset) + 2 * Number(item.cpu === pc.cpu)
-  return measurements.filter(item => item.game === game).sort((a, b) => score(b) - score(a))
+  return rankBenchmarkRigs(measurements.filter(item => item.game === game), pc, target)
 }
 
 export function countPublicMeasurements(game: string) {
